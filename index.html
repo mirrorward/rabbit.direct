@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RabbitHole | Sovereign Digital Burrows</title>
+  <meta name="description" content="RabbitHole is a modern Rust revival of the golden age of online communities—Hotline, BBSes, and AOL. Reclaim your digital sovereignty. One server, many doors.">
+  
+  <!-- Prevent theme flash -->
+  <script>
+    (function() {
+      const theme = localStorage.getItem('rabbithole-theme') || 'system';
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="assets/rabbithole-logo.svg">
+</head>
+<body>
+  <!-- Ambient cyber background effects -->
+  <div class="cyber-grid" aria-hidden="true"></div>
+  <canvas id="matrix-canvas" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- Header Navigation -->
+  <header id="main-header">
+    <div class="header-container">
+      <a href="#" class="logo-link">
+        <img src="assets/rabbithole-logo.svg" alt="RabbitHole Logo" class="logo-img" id="header-logo">
+        <span class="logo-text">RABBITHOLE</span>
+      </a>
+      <span class="host-badge code-font" id="host-badge">tracker.rabbit.direct [VERIFIED]</span>
+      <!-- Theme Switcher -->
+      <button id="theme-switch-btn" class="theme-btn" aria-label="Toggle Color Theme">
+        <span class="theme-btn-icon">🌓</span>
+        <span class="theme-btn-text code-font">SYSTEM</span>
+      </button>
+      <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Menu">
+        <span class="bar"></span>
+        <span class="bar"></span>
+      </button>
+      <nav id="main-nav">
+        <ul>
+          <li><a href="#about" id="nav-about">The Vision</a></li>
+          <li><a href="#ecosystem" id="nav-eco">Ecosystem</a></li>
+          <li><a href="#directory" id="nav-glass">Looking Glass</a></li>
+          <li><a href="#legacy" id="nav-legacy">Legacy Doors</a></li>
+          <li><a href="#get-started" id="nav-start">Get Started</a></li>
+          <li><a href="#console" id="nav-console" class="cta-nav">Run Console</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main>
+    <!-- Hero Section -->
+    <section id="hero">
+      <div class="hero-content">
+        <div class="badge" id="hero-badge">RHP SYSTEM PROTOCOL v0.61.0</div>
+        <h1 class="hero-title" id="hero-title-main">
+          Down the <span class="glow-text-green">Rabbit Hole</span><br>
+          Reclaim the <span class="glow-text-purple">Digital Underground</span>
+        </h1>
+        <p class="hero-subtitle" id="hero-subtitle-text">
+          A sovereign, Rust-engineered revival of the golden age of online communities—Hotline, KDX, BBSes, and AOL. One server, many doors.
+        </p>
+        <div class="hero-actions">
+          <a href="#get-started" class="btn btn-primary" id="btn-explore">Get Started</a>
+          <a href="#directory" class="btn btn-secondary" id="btn-tracker">Browse Burrows</a>
+        </div>
+      </div>
+
+      <!-- Floating Portal/Mirror Component -->
+      <div class="portal-container" id="portal-container-wrapper">
+        <div class="portal-mirror" id="portal-mirror-interactive">
+          <div class="mirror-frame">
+            <div class="mirror-glass">
+              <div class="mirror-reflection">
+                <img src="assets/rabbithole-logo.svg" alt="RabbitHole Logo Glowing" class="mirror-rabbit" style="filter: drop-shadow(0 0 15px var(--accent-green));">
+              </div>
+              <div class="mirror-overlay">
+                <span class="overlay-text code-font">&lt;SHATTER THE GLASS&gt;</span>
+              </div>
+              <div class="glitch-lines"></div>
+            </div>
+          </div>
+          <div class="portal-shadow"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Network Live Stats Panel -->
+    <section class="section-container" style="padding-top: 0; padding-bottom: 2rem;">
+      <div class="stats-panel glassmorphic">
+        <div class="stats-grid">
+          <div class="stat-item">
+            <span class="stat-label code-font">Active Burrows</span>
+            <span class="stat-value text-glow-green" id="stat-burrows-counter">11</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label code-font">Swarm Peers</span>
+            <span class="stat-value text-glow" style="color: var(--accent-purple);" id="stat-peers">2,453</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label code-font">Looking Glasses</span>
+            <span class="stat-value text-glow" style="color: var(--accent-cyan);">3 Indexes</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label code-font">Active Tunnels</span>
+            <span class="stat-value text-glow-green">24 S2S</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Vision Section -->
+    <section id="about" class="scroll-animate">
+      <div class="section-container">
+        <div class="section-header">
+          <h2 class="section-title">The Sovereign Vision</h2>
+          <div class="title-bar"></div>
+        </div>
+        
+        <div class="manifest-grid">
+          <div class="manifest-text">
+            <p class="lead-text">
+              The modern web is a gated ecosystem of surveillance capitalism. Centralized platforms dictate your interactions, profile your behaviors, and monetize your connections.
+            </p>
+            <p>
+              <strong>RabbitHole</strong> is a sanctuary for sovereign digital life. Developed under the umbrella of <a href="https://mirrorward.co" class="glow-link-purple" target="_blank">Mirrorward</a>, we build software that bypasses the modern web's watchtowers. We revive the high-trust, cozy communities of the early internet—the BBS, the dial-up lounge, the pirate server—and fortify them with modern cryptography, high-performance transports, and decentralization.
+            </p>
+            <p>
+              At the heart of the system is the **Burrow** (server), which you host. Reachable from modern native apps, command lines, PWAs, telnet clients, and classic Hotline tools.
+            </p>
+            <blockquote>
+              "Down the rabbit hole: a modern Rust revival of the golden age of online communities—one server, many doors."
+            </blockquote>
+          </div>
+          
+          <div class="manifest-card glassmorphic">
+            <h3 class="card-title code-font">&gt;_ CORE DESIGN PRINCIPLES</h3>
+            <ul class="system-rules">
+              <li>
+                <span class="rule-num">01.</span>
+                <span class="rule-desc"><strong>Sovereignty:</strong> No central authority can index, block, or take down your Burrow. You control your server, configuration, and keys.</span>
+              </li>
+              <li>
+                <span class="rule-num">02.</span>
+                <span class="rule-desc"><strong>Multiplicity:</strong> Escape the singular, tracked profiles of today. Create multiple personas on a single account, each with distinct identity keys.</span>
+              </li>
+              <li>
+                <span class="rule-num">03.</span>
+                <span class="rule-desc"><strong>Verifiable Swarms:</strong> Shared files are cryptographically verified chunk-by-chunk using Blake3 event lists and Bao. Fast, resumable P2P downloads.</span>
+              </li>
+              <li>
+                <span class="rule-num">04.</span>
+                <span class="rule-desc"><strong>Multi-Protocol Gateway:</strong> Native QUIC and WebSockets sit side-by-side with Telnet, Finger, NNTP, Hotline, and Icecast radio.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ecosystem Architecture Section -->
+    <section id="ecosystem" class="scroll-animate">
+      <div class="section-container">
+        <div class="section-header">
+          <h2 class="section-title">The RabbitHole Architecture</h2>
+          <div class="title-bar"></div>
+          <p class="section-subtitle">A decentralized network of self-contained Burrows, federated via Tunnels, indexed by Looking Glasses.</p>
+        </div>
+
+        <div class="eco-grid">
+          <!-- Card 1 -->
+          <div class="eco-card glassmorphic hover-glow-green">
+            <div class="eco-icon-wrapper green-glow">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="eco-icon">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                <polyline points="9 22 9 12 15 12 15 22"/>
+              </svg>
+            </div>
+            <h3 class="eco-title">The Burrow</h3>
+            <p class="eco-description">
+              The self-contained server node. Written in Rust for maximum speed and safety. Hosts rooms, message boards, file libraries, and wishing wells, secured by Argon2id credentials and a flexible, object-level ACL engine.
+            </p>
+            <div class="eco-meta code-font">burrow (QUIC / WebSockets)</div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="eco-card glassmorphic hover-glow-purple">
+            <div class="eco-icon-wrapper purple-glow">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="eco-icon">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/>
+                <path d="M2 12h20"/>
+              </svg>
+            </div>
+            <h3 class="eco-title">Looking Glass</h3>
+            <p class="eco-description">
+              A tracker directory network. Burrows submit signed self-certifying descriptors. Looking Glasses gossip these over a UDP anti-entropy protocol to maintain a verifiable directory of node health.
+            </p>
+            <div class="eco-meta code-font">UDP Gossip Indexing</div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="eco-card glassmorphic hover-glow-purple">
+            <div class="eco-icon-wrapper purple-glow">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="eco-icon">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                <line x1="12" y1="22.08" x2="12" y2="12"/>
+              </svg>
+            </div>
+            <h3 class="eco-title">The Warren</h3>
+            <p class="eco-description">
+              A secure swarm file-sharing layer. Content is identified using Blake3/Bao hashes and distributed P2P. Peers request pieces using a work-stealing scheduler governed by signed capability tokens.
+            </p>
+            <div class="eco-meta code-font">rabbit:// (Blake3 Swarm P2P)</div>
+          </div>
+
+          <!-- Card 4 -->
+          <div class="eco-card glassmorphic hover-glow-green">
+            <div class="eco-icon-wrapper green-glow">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="eco-icon">
+                <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/>
+                <rect x="2" y="14" width="20" height="8" rx="2" ry="2"/>
+                <line x1="6" y1="6" x2="6.01" y2="6"/>
+                <line x1="6" y1="18" x2="6.01" y2="18"/>
+              </svg>
+            </div>
+            <h3 class="eco-title">Federated Tunnels</h3>
+            <p class="eco-description">
+              Encrypted Server-to-Server (S2S) links. Administrators exchange Ed25519 public keys to form tunnels. Peered servers sync message boards, route cross-server DMs, and replicate files.
+            </p>
+            <div class="eco-meta code-font">RHP-S2S QUIC Tunnels</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Looking Glass Directory (Fully Integrated) -->
+    <section id="directory" class="scroll-animate">
+      <div class="section-container">
+        <div class="section-header">
+          <div class="badge" id="tracker-badge">RHP LOOKING GLASS INDEX</div>
+          <h2 class="section-title">The Looking Glass Directory</h2>
+          <div class="title-bar"></div>
+          <p class="section-subtitle">Verifiable directory of gossiping Burrows. Inspect descriptors, verify cryptographic keys, and launch console connection.</p>
+        </div>
+
+        <!-- Gossip Network Stats Embedded -->
+        <div class="stats-panel glassmorphic" style="padding: 1.25rem 2rem; margin-bottom: 2.5rem; background: rgba(13, 18, 30, 0.35);">
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span class="stat-label code-font">Gossiping Burrows</span>
+              <span class="stat-value text-glow-green" id="directory-stat-burrows">11</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label code-font">Swarm Nodes</span>
+              <span class="stat-value text-glow" style="color: var(--accent-purple);">2,453</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label code-font">Gossip Frequency</span>
+              <span class="stat-value text-glow" style="color: var(--accent-cyan);">60s / UDP</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label code-font">Verification State</span>
+              <span class="stat-value text-glow-green">100% Signed</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="directory-controls glassmorphic" style="margin-bottom: 2rem;">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="directory-search" placeholder="Filter by name, SysOp, IP or fingerprint..." aria-label="Search burrows">
+          </div>
+          <div class="category-filters">
+            <button class="filter-btn active" data-category="all">All Burrows</button>
+            <button class="filter-btn" data-category="chat">Chat</button>
+            <button class="filter-btn" data-category="files">Warren Swarms</button>
+            <button class="filter-btn" data-category="radio">Radio</button>
+            <button class="filter-btn" data-category="bbs">Telnet BBS</button>
+            <button class="filter-btn" data-category="hotline">Hotline</button>
+          </div>
+        </div>
+
+        <!-- Burrows List Container -->
+        <div class="burrows-list" id="burrows-directory-list">
+          <!-- Dynamic nodes loaded here -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Legacy Doors Section -->
+    <section id="legacy" class="scroll-animate">
+      <div class="section-container">
+        <div class="section-header">
+          <h2 class="section-title">The Legacy Doors</h2>
+          <div class="title-bar"></div>
+          <p class="section-subtitle">Yesterday's protocols meet today's speeds. RabbitHole exposes your server across multiple vintage interfaces.</p>
+        </div>
+
+        <div class="legacy-tabs-container">
+          <div class="tabs-list" role="tablist">
+            <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-telnet" id="tab-telnet">Telnet BBS</button>
+            <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-hotline" id="tab-hotline">Hotline</button>
+            <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-finger" id="tab-finger">Finger</button>
+            <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-radio" id="tab-radio">Icecast Radio</button>
+            <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-nntp" id="tab-nntp">NNTP / FTN</button>
+          </div>
+
+          <div class="tab-panels">
+            <!-- Telnet Panel -->
+            <div class="tab-panel active" id="panel-telnet" role="tabpanel" aria-labelledby="tab-telnet">
+              <div class="panel-content">
+                <div class="panel-info">
+                  <h3>CP437 Art & ZMODEM Transfers</h3>
+                  <p>Expose your Burrow to terminal clients. Includes a retro welcome screen, chat rooms, message board readers, and a file libraries browser. Supports ZMODEM file transfer in/out with full resume, and DOOR32 door games (e.g., Legend of the Red Dragon).</p>
+                  <ul class="panel-bullets code-font">
+                    <li>Default Port: 2323</li>
+                    <li>Feature Gated: telnet_enabled = true</li>
+                    <li>Supports: ANSI/CP437 rendering</li>
+                  </ul>
+                </div>
+                <div class="panel-terminal-preview glassmorphic">
+                  <pre class="terminal-ansi-art">
+ ▄▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄▄ ▄▄▄▄▄▄▄ 
+ █  ▄    █  ▄   █  ▄   █  ▄   █ █ █       
+ █  █▄▄▄▄█ █▄█  █ █▄█  █ █▄█  █ █ █▄▄   ▄▄
+ █       █      █      █      █ █   █   █ 
+ █  ▄    █  ▄   █  ▄   █  ▄   █ █   █   █ 
+ █  █▄▄▄▄█ █ █  █ █ █  █ █ █  █ █   █   █ 
+ █▄▄▄▄▄▄▄█▄█ █▄▄█▄█ █▄▄█▄█ █▄▄█▄█   █▄▄▄█ 
+             
+      -- Welcome to Wonderland --
+  [C] Chat  [B] Boards  [F] Files  [M] Mail
+                  </pre>
+                </div>
+              </div>
+            </div>
+
+            <!-- Hotline Panel -->
+            <div class="tab-panel" id="panel-hotline" role="tabpanel" aria-labelledby="tab-hotline">
+              <div class="panel-content">
+                <div class="panel-info">
+                  <h3>The Return of Hotline & KDX</h3>
+                  <p>Hop on classic Hotline clients (vintage MacOS/Windows) to interact with your modern Burrow. Native support for Hotline accounts, chats, news, and HTXF file transfers with fork-offset resume.</p>
+                  <ul class="panel-bullets code-font">
+                    <li>Default Ports: 5500 (Control) / 5501 (HTXF)</li>
+                    <li>Feature Gated: hotline_enabled = true</li>
+                    <li>Client compatibility: Hotline Client v1.23 to v1.9</li>
+                  </ul>
+                </div>
+                <div class="panel-terminal-preview glassmorphic">
+                  <div class="hotline-mock-window">
+                    <div class="hotline-header">
+                      <span class="hl-dot red"></span>
+                      <span class="hl-dot yellow"></span>
+                      <span class="hl-dot green"></span>
+                      <span class="hl-title">Hotline Server: wonderland.co</span>
+                    </div>
+                    <div class="hotline-body code-font">
+                      <div class="hl-line"><span class="hl-time">[00:15:32]</span> *** Connected to wonderland.co</div>
+                      <div class="hl-line"><span class="hl-time">[00:15:33]</span> <span class="hl-user">[SysOp] Alice:</span> Welcome back! The Warren is swarming file transfers.</div>
+                      <div class="hl-line"><span class="hl-time">[00:15:34]</span> <span class="hl-user">Hatter:</span> Did we fix the ZMODEM offset yet?</div>
+                      <div class="hl-line"><span class="hl-time">[00:15:35]</span> <span class="hl-user">[SysOp] Alice:</span> Yes, wave 14 landed the fix!</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Finger Panel -->
+            <div class="tab-panel" id="panel-finger" role="tabpanel" aria-labelledby="tab-finger">
+              <div class="panel-content">
+                <div class="panel-info">
+                  <h3>RFC 1288 Presence Queries</h3>
+                  <p>Let anyone check who is online on your Burrow and read public profiles directly from their local shells using the traditional `finger` command.</p>
+                  <ul class="panel-bullets code-font">
+                    <li>Default Port: 7979</li>
+                    <li>Query: finger alice@wonderland.co</li>
+                    <li>Outputs: Identity key, online presence, and .plan file</li>
+                  </ul>
+                </div>
+                <div class="panel-terminal-preview glassmorphic">
+                  <pre class="terminal-raw code-font">
+$ finger alice@wonderland.co
+Login: alice            Name: Alice Liddell
+Burrow: wonderland.co   Status: Online (Active)
+Identity Key: Ed25519: 7d6c...f4a1
+Project: Engineering looking-glass gossip network.
+Plan:
+- Complete cross-burrow flood-fill logic.
+- Drink tea with Mad Hatter at 6:00 PM.
+                  </pre>
+                </div>
+              </div>
+            </div>
+
+            <!-- Radio Panel -->
+            <div class="tab-panel" id="panel-radio" role="tabpanel" aria-labelledby="tab-radio">
+              <div class="panel-content">
+                <div class="panel-info">
+                  <h3>Pirate Radio & ICY Delivery</h3>
+                  <p>Incorporate a streaming audio station into your Burrow. RabbitHole handles incoming DJ sources via standard protocols and encodes/delivers ICY streams to listeners' audio players.</p>
+                  <ul class="panel-bullets code-font">
+                    <li>Default Ports: 8000 (Stream) / 8001 (Ingest)</li>
+                    <li>Feature Gated: radio_enabled = true</li>
+                    <li>Includes: Live metadata updates & web player</li>
+                  </ul>
+                </div>
+                <div class="panel-terminal-preview glassmorphic">
+                  <div class="radio-mock-player code-font">
+                    <div class="radio-title-track animate-marquee">📻 NOW PLAYING: Mirrorward Pirate Radio - Synthwave Mix Vol. 4</div>
+                    <div class="radio-visualizer">
+                      <div class="bar-vis" style="height: 60%;"></div>
+                      <div class="bar-vis" style="height: 80%;"></div>
+                      <div class="bar-vis" style="height: 45%;"></div>
+                      <div class="bar-vis" style="height: 95%;"></div>
+                      <div class="bar-vis" style="height: 70%;"></div>
+                      <div class="bar-vis" style="height: 30%;"></div>
+                      <div class="bar-vis" style="height: 85%;"></div>
+                    </div>
+                    <div class="radio-controls">
+                      <span>⏮</span> <span class="play-btn">⏸</span> <span>⏭</span>
+                      <span style="margin-left: auto;">ICY: 128 kbps / Stereo</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- NNTP Panel -->
+            <div class="tab-panel" id="panel-nntp" role="tabpanel" aria-labelledby="tab-nntp">
+              <div class="panel-content">
+                <div class="panel-info">
+                  <h3>Usenet and FTN Integration</h3>
+                  <p>Access Burrow message boards via Usenet newsreaders (NNTP) or sync bulletins with FidoNet/binkp networks. Perfect for offline reading and structured mailing list flows.</p>
+                  <ul class="panel-bullets code-font">
+                    <li>Ports: 1119 (NNTP) / 563 (NNTPS) / 24554 (FTN)</li>
+                    <li>Features: Newsreader support, starttls, FTN nodelists</li>
+                    <li>Sync format: Signed Blake3 post events</li>
+                  </ul>
+                </div>
+                <div class="panel-terminal-preview glassmorphic">
+                  <pre class="terminal-raw code-font">
+Connecting to news.wonderland.co ...
+200 news.wonderland.co RabbitHole NNTP Ready
+LIST
+215 list of groups follows:
+  wonderland.lobby 142 1 y
+  wonderland.announcements 12 1 y
+  wonderland.wishing-well 54 1 y
+.
+                  </pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Console Section -->
+    <section id="console" class="scroll-animate">
+      <div class="section-container">
+        <div class="section-header">
+          <h2 class="section-title">The Terminal Client</h2>
+          <div class="title-bar"></div>
+          <p class="section-subtitle">Interact with the RabbitHole network directly from the virtual terminal console below.</p>
+        </div>
+
+        <!-- CLI Shell Container -->
+        <div id="main-terminal" class="terminal-window glassmorphic">
+          <div class="terminal-header">
+            <span class="term-dot red"></span>
+            <span class="term-dot yellow"></span>
+            <span class="term-dot green"></span>
+            <span class="term-title code-font">RABBITHOLE CLI CLIENT v0.61.0</span>
+            <span class="term-status code-font" id="terminal-latency">PING: 22ms</span>
+          </div>
+          <div class="terminal-body" id="terminal-output-log">
+            <div class="terminal-line text-glow-green">RabbitHole Virtual Terminal Client initialized.</div>
+            <div class="terminal-line text-glow-green">Connecting through the Looking Glass... Status: OK.</div>
+            <div class="terminal-line text-muted">Type '<span class="text-white">help</span>' for a list of available commands.</div>
+            <div class="terminal-line text-muted">Type '<span class="text-white">connect</span>' to sign in to the wonderland gateway.</div>
+            <div class="terminal-line"></div>
+          </div>
+          <div class="terminal-input-line code-font">
+            <span class="terminal-prompt" id="term-prompt-indicator">guest@rabbithole:~$</span>
+            <input type="text" id="terminal-input-field" class="terminal-input" autocomplete="off" spellcheck="false" aria-label="Terminal input field" autofocus>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Get Started Section -->
+    <section id="get-started" class="scroll-animate">
+      <div class="section-container">
+        <div class="section-header">
+          <h2 class="section-title">Join the Network</h2>
+          <div class="title-bar"></div>
+          <p class="section-subtitle">Setting up a Burrow or client is straightforward. Reclaim your digital space in minutes.</p>
+        </div>
+
+        <div class="get-started-grid">
+          <!-- Setup a server (Burrow) -->
+          <div class="get-started-card glassmorphic">
+            <div class="card-icon green-glow">🌐</div>
+            <h3 class="card-title">1. Deploy a Burrow (Server)</h3>
+            <p class="card-desc">
+              Run a sovereign server to host chats, boards, files, wishing wells, and radio. You can compile it from source or spin up a lightweight Docker container.
+            </p>
+            <div class="install-block code-font">
+              <span class="comment"># Install Burrow Server via Cargo</span>
+              <span class="command">$ cargo install rabbithole-burrow</span>
+              
+              <span class="comment"># Or run using Docker</span>
+              <span class="command">$ docker run -d -p 4653:4653/udp -p 4654:4654 mirrorward/burrow</span>
+            </div>
+            
+            <h4 class="sub-heading code-font">Minimal Config (burrow.toml)</h4>
+            <div class="install-block code-font">
+              <span class="config-line">server_name = "alice@wonderland"</span>
+              <span class="config-line">quic_addr = "0.0.0.0:4653"</span>
+              <span class="config-line">ws_addr = "0.0.0.0:4654"</span>
+              <span class="config-line">http_enabled = true</span>
+              <span class="config-line">telnet_enabled = true</span>
+            </div>
+            
+            <a href="https://github.com/mirrorward/rabbithole/tree/main/examples/flagship-burrow.toml" class="btn btn-secondary card-btn" target="_blank">View Config Example</a>
+          </div>
+
+          <!-- Get the Client -->
+          <div class="get-started-card glassmorphic">
+            <div class="card-icon purple-glow">💻</div>
+            <h3 class="card-title">2. Choose Your Client</h3>
+            <p class="card-desc">
+              Connect to any Burrow using native RHP clients. Use the command line client, TUI dashboards, or install the embedded Leptos PWA from your browser.
+            </p>
+            
+            <div class="install-block code-font">
+              <span class="comment"># Install rabbit CLI</span>
+              <span class="command">$ cargo install rabbithole-cli</span>
+              
+              <span class="comment"># Install rabbit TUI (Server browser + Chat)</span>
+              <span class="command">$ cargo install rabbithole-tui</span>
+            </div>
+
+            <h4 class="sub-heading">Supported Client Surfaces</h4>
+            <ul class="clients-list code-font">
+              <li>⚡ <strong>`rabbit` CLI</strong>: Command-line chat, files, and wishing well manager.</li>
+              <li>🖥️ <strong>`rabbit-tui`</strong>: Beautiful console interface with server uptime graphs.</li>
+              <li>🌐 <strong>Web App (PWA)</strong>: Leptos-based web interface served automatically.</li>
+              <li>☎️ <strong>Telnet / Hotline</strong>: Dial in with NetTerm, classic Hotline Client v1.23, or KDX.</li>
+            </ul>
+
+            <div class="clients-actions">
+              <a href="https://github.com/mirrorward/rabbithole" class="btn btn-primary" target="_blank">GitHub Repository</a>
+              <a href="#directory" class="btn btn-secondary">Explore Tracker</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Cryptographic Descriptor Inspector Modal -->
+  <dialog class="modal" id="descriptor-modal" closedby="any" aria-labelledby="modal-burrow-name">
+    <div class="modal-content glassmorphic">
+      <div class="modal-header">
+        <h3 class="modal-title code-font" id="modal-burrow-name">alice@wonderland</h3>
+        <button class="modal-close" id="modal-close-btn" aria-label="Close details">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-tabs">
+          <button class="modal-tab-btn active" id="btn-tab-info">Server Info</button>
+          <button class="modal-tab-btn" id="btn-tab-json">Raw Descriptor JSON</button>
+        </div>
+        
+        <div class="modal-tab-panel active" id="modal-panel-info">
+          <div class="descriptor-info-grid">
+            <div class="info-block">
+              <span class="info-label">Burrow Identity (Ed25519)</span>
+              <span class="info-value code-font text-white" id="info-id-key">Ed25519: 7d6c...f4a1</span>
+            </div>
+            <div class="info-block">
+              <span class="info-label">Connection String (QUIC)</span>
+              <span class="info-value code-font text-glow-green" id="info-quic-uri">quic://wonderland.co:4653</span>
+            </div>
+            <div class="info-block">
+              <span class="info-label">WebSocket Fallback</span>
+              <span class="info-value code-font text-glow-green" id="info-ws-uri">ws://wonderland.co:4654</span>
+            </div>
+            <div class="info-block">
+              <span class="info-label">Active Listeners</span>
+              <div class="listeners-badges" id="info-listeners-badges">
+                <!-- Badges will go here -->
+              </div>
+            </div>
+            <div class="info-block full-width">
+              <span class="info-label">SysOp Announcement / .plan</span>
+              <pre class="info-plan-text" id="info-plan-text" style="font-family: var(--font-mono); line-height: 1.4; white-space: pre-wrap; margin: 0; background: rgba(0,0,0,0.2); padding: 0.75rem; border-radius: 4px; border: 1px solid var(--border-color);"></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-tab-panel" id="modal-panel-json">
+          <pre class="descriptor-json-view code-font" id="descriptor-json-raw">
+{
+  "descriptor": {
+    "name": "alice@wonderland",
+    "timestamp": 1783148188721,
+    "identity": "Ed25519: 7d6cf4a1...",
+    "listeners": ["quic", "ws", "telnet", "hotline"],
+    "signature": "blake3-sig: 9e8a7b..."
+  }
+}
+          </pre>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="modal-verify-btn">Verify Signature</button>
+        <button class="btn btn-primary" id="modal-connect-btn">Connect via Console</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-container">
+      <div class="footer-brand">
+        <img src="assets/rabbithole-logo.svg" alt="RabbitHole Logo" class="footer-logo">
+        <div class="footer-brand-text">
+          <span class="footer-brand-name">RABBITHOLE</span>
+          <span class="footer-brand-tagline">Sovereign, decentralised community reviving the golden age.</span>
+        </div>
+      </div>
+      <div class="footer-links">
+        <div class="link-group">
+          <h4>Explore</h4>
+          <ul>
+            <li><a href="#about">The Vision</a></li>
+            <li><a href="#ecosystem">Architecture</a></li>
+            <li><a href="#directory">Looking Glass Index</a></li>
+            <li><a href="#legacy">Legacy Surfaces</a></li>
+          </ul>
+        </div>
+        <div class="link-group">
+          <h4>Developers</h4>
+          <ul>
+            <li><a href="https://github.com/mirrorward/rabbithole" target="_blank">GitHub</a></li>
+            <li><a href="https://github.com/mirrorward/rabbithole/tree/main/docs" target="_blank">Protocol Spec</a></li>
+            <li><a href="https://github.com/mirrorward/rabbithole/issues" target="_blank">Issue Tracker</a></li>
+          </ul>
+        </div>
+        <div class="link-group">
+          <h4>Organization</h4>
+          <ul>
+            <li><a href="https://mirrorward.co" class="mirrorward-link glow-link-purple" target="_blank">Mirrorward Organization</a></li>
+            <li><a href="https://mirrorward.co#about" target="_blank">Organization Manifest</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2026 RabbitHole Project. Built by Mirrorward. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="main.js" type="module"></script>
+</body>
+</html>
