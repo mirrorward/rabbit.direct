@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTerminal();      // Must initialize terminal before Looking Glass so terminalConnectTo is available
   initLookingGlass();
   initWishingWell();
+  initRadioPlayer();
   initScrollFallback();
 });
 
@@ -171,7 +172,8 @@ const DEFAULT_WISHES = [
     category: "Protocol",
     desc: "Implement double-ratchet + X3DH keys in native chat rooms and direct messages.",
     votes: 342,
-    status: "planned"
+    status: "planned",
+    seeding: ["alice@wonderland", "keymaker@source", "neo@zion"]
   },
   {
     id: "wish-2",
@@ -179,7 +181,8 @@ const DEFAULT_WISHES = [
     category: "Legacy",
     desc: "Support for HTXF resume inside late-generation classic Hotline clients.",
     votes: 189,
-    status: "progress"
+    status: "progress",
+    seeding: ["mad-hatter@tea-party", "trinity@matrix-dock"]
   },
   {
     id: "wish-3",
@@ -187,7 +190,8 @@ const DEFAULT_WISHES = [
     category: "BBS",
     desc: "Resume transfers cleanly over dialup speeds when connection cuts during telnet door gameplay.",
     votes: 124,
-    status: "fulfilled"
+    status: "fulfilled",
+    seeding: ["alice@wonderland", "march-hare@unbirthday"]
   },
   {
     id: "wish-4",
@@ -195,7 +199,8 @@ const DEFAULT_WISHES = [
     category: "Core",
     desc: "Clean conversions from CP437/ANSI files to UTF-8 without stripping graphics blocks.",
     votes: 95,
-    status: "open"
+    status: "open",
+    seeding: ["chesire@woods"]
   }
 ];
 
@@ -686,6 +691,7 @@ function initWishingWell() {
           <div class="wish-meta">
             <span class="srv-badge active-srv" style="font-size: 0.65rem;">${wish.category.toUpperCase()}</span>
             <span class="wish-status-badge ${wish.status}">${wish.status.toUpperCase()}</span>
+            <span style="font-size: 0.72rem; color: var(--text-muted); font-family: var(--font-mono); margin-left: auto;">📡 Seeding: ${wish.seeding.join(', ')}</span>
           </div>
         </div>
       `;
@@ -723,7 +729,8 @@ function initWishingWell() {
         category: catInput.value,
         desc: descInput.value.trim(),
         votes: 1, // Self-upvote
-        status: "open"
+        status: "open",
+        seeding: ["guest@rabbithole"]
       };
 
       wishes.push(newWish);
@@ -743,7 +750,36 @@ function initWishingWell() {
 }
 
 /* ----------------------------------------------------
-   7. Interactive Virtual CLI (Terminal)
+   7. Interactive Audio Player (Radio)
+   ---------------------------------------------------- */
+function initRadioPlayer() {
+  const playBtn = document.querySelector('.radio-mock-player .play-btn');
+  const visualizer = document.querySelector('.radio-mock-player .radio-visualizer');
+  if (!playBtn || !visualizer) return;
+
+  // Set default playing state
+  visualizer.classList.add('playing');
+
+  playBtn.addEventListener('click', () => {
+    const isPlaying = visualizer.classList.contains('playing');
+    if (isPlaying) {
+      visualizer.classList.remove('playing');
+      playBtn.textContent = '▶';
+      if (window.printTerminalDirectLine) {
+        window.printTerminalDirectLine('\n[Radio] Stopped ICY audio stream decode.', 'text-muted');
+      }
+    } else {
+      visualizer.classList.add('playing');
+      playBtn.textContent = '⏸';
+      if (window.printTerminalDirectLine) {
+        window.printTerminalDirectLine('\n[Radio] Resumed streaming ICY DJ source feed (128kbps stereo).', 'text-glow-green');
+      }
+    }
+  });
+}
+
+/* ----------------------------------------------------
+   8. Interactive Virtual CLI (Terminal)
    ---------------------------------------------------- */
 let printTerminalDirectLine = () => {};
 
@@ -1073,7 +1109,7 @@ function initTerminal() {
 }
 
 /* ----------------------------------------------------
-   8. IntersectionObserver Scroll Reveal Fallback
+   9. IntersectionObserver Scroll Reveal Fallback
    ---------------------------------------------------- */
 function initScrollFallback() {
   if (!CSS.supports('(animation-timeline: view()) and (animation-range: entry)')) {
@@ -1106,7 +1142,7 @@ function initScrollFallback() {
 }
 
 /* ----------------------------------------------------
-   9. Light/Dark/System Theme Switcher Controller
+   10. Light/Dark/System Theme Switcher Controller
    ---------------------------------------------------- */
 function initThemeSwitcher() {
   const btn = document.getElementById('theme-switch-btn');
