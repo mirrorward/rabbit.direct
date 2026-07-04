@@ -1,7 +1,7 @@
 // ==========================================================================
 // RABBITHOLE INTEGRATED CORE ENGINE
 // Handles Theme, Matrix Canvas, Interactive Portal, Legacy Tabs,
-// Looking Glass Directory rendering, and Virtual CLI Terminal connection loop.
+// Looking Glass Directory rendering, Wishing Well requests, and CLI Terminal connection loop.
 // ==========================================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initLegacyTabs();
   initTerminal();      // Must initialize terminal before Looking Glass so terminalConnectTo is available
   initLookingGlass();
+  initWishingWell();
   initScrollFallback();
 });
 
@@ -159,6 +160,42 @@ const BURROWS_DATA = [
     plan: "Project: Sleeping.\nPlan:\n- Wake up briefly to serve cached Warren manifests.\n- Sleep again.\n\"Twinkle, twinkle, little bat...\"",
     quicUri: "quic://dormouse-sleep.net:4653",
     wsUri: "ws://dormouse-sleep.net:4654"
+  }
+];
+
+/* Default Wishes Data for the Wishing Well */
+const DEFAULT_WISHES = [
+  {
+    id: "wish-1",
+    title: "Add Native E2EE Messaging Threads",
+    category: "Protocol",
+    desc: "Implement double-ratchet + X3DH keys in native chat rooms and direct messages.",
+    votes: 342,
+    status: "planned"
+  },
+  {
+    id: "wish-2",
+    title: "Hotline client v1.9 compatibility patch",
+    category: "Legacy",
+    desc: "Support for HTXF resume inside late-generation classic Hotline clients.",
+    votes: 189,
+    status: "progress"
+  },
+  {
+    id: "wish-3",
+    title: "ZMODEM file recovery check block",
+    category: "BBS",
+    desc: "Resume transfers cleanly over dialup speeds when connection cuts during telnet door gameplay.",
+    votes: 124,
+    status: "fulfilled"
+  },
+  {
+    id: "wish-4",
+    title: "CP437 character encoder module",
+    category: "Core",
+    desc: "Clean conversions from CP437/ANSI files to UTF-8 without stripping graphics blocks.",
+    votes: 95,
+    status: "open"
   }
 ];
 
@@ -612,7 +649,101 @@ function initLookingGlass() {
 }
 
 /* ----------------------------------------------------
-   6. Interactive Virtual CLI (Terminal)
+   6. Wishing Well Logic
+   ---------------------------------------------------- */
+function initWishingWell() {
+  const listContainer = document.getElementById('wishes-list');
+  const form = document.getElementById('new-wish-form');
+  if (!listContainer) return;
+
+  // Load from localStorage or use defaults
+  let wishes = JSON.parse(localStorage.getItem('rh-wishes'));
+  if (!wishes || wishes.length === 0) {
+    wishes = [...DEFAULT_WISHES];
+  }
+
+  function saveWishes() {
+    localStorage.setItem('rh-wishes', JSON.stringify(wishes));
+  }
+
+  function renderWishes() {
+    listContainer.innerHTML = '';
+    // Sort wishes by votes descending
+    const sorted = [...wishes].sort((a, b) => b.votes - a.votes);
+
+    sorted.forEach(wish => {
+      const item = document.createElement('div');
+      item.className = 'wish-item';
+      
+      item.innerHTML = `
+        <div class="wish-votes">
+          <button class="wish-vote-btn" data-id="${wish.id}" aria-label="Upvote request">▲</button>
+          <span class="wish-votes-count">${wish.votes}</span>
+        </div>
+        <div class="wish-details">
+          <h4 style="font-weight: 600; font-size: 1.05rem; margin-bottom: 0.25rem;">${wish.title}</h4>
+          <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.4;">${wish.desc}</p>
+          <div class="wish-meta">
+            <span class="srv-badge active-srv" style="font-size: 0.65rem;">${wish.category.toUpperCase()}</span>
+            <span class="wish-status-badge ${wish.status}">${wish.status.toUpperCase()}</span>
+          </div>
+        </div>
+      `;
+
+      item.querySelector('.wish-vote-btn').addEventListener('click', (e) => {
+        const id = e.currentTarget.getAttribute('data-id');
+        const found = wishes.find(w => w.id === id);
+        if (found) {
+          found.votes++;
+          saveWishes();
+          renderWishes();
+          
+          if (window.printTerminalDirectLine) {
+            window.printTerminalDirectLine(`\n[Wishing Well] Cast consensus vote for request '${found.title}' (+1). Current tally: ${found.votes}`);
+          }
+        }
+      });
+
+      listContainer.appendChild(item);
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const titleInput = document.getElementById('wish-title');
+      const catInput = document.getElementById('wish-category');
+      const descInput = document.getElementById('wish-desc');
+
+      if (!titleInput || !catInput || !descInput) return;
+
+      const newWish = {
+        id: 'wish-' + Date.now(),
+        title: titleInput.value.trim(),
+        category: catInput.value,
+        desc: descInput.value.trim(),
+        votes: 1, // Self-upvote
+        status: "open"
+      };
+
+      wishes.push(newWish);
+      saveWishes();
+      renderWishes();
+
+      if (window.printTerminalDirectLine) {
+        window.printTerminalDirectLine(`\n[Wishing Well] Broadcasted new request descriptor: '${newWish.title}'. Syncing to gossip pool...`);
+      }
+
+      titleInput.value = '';
+      descInput.value = '';
+    });
+  }
+
+  renderWishes();
+}
+
+/* ----------------------------------------------------
+   7. Interactive Virtual CLI (Terminal)
    ---------------------------------------------------- */
 let printTerminalDirectLine = () => {};
 
@@ -645,18 +776,14 @@ function initTerminal() {
     output.scrollTop = output.scrollHeight;
   };
 
-  // Expose connection trigger globally so it can be called from the directory modal
   window.terminalConnectTo = function(burrowName, wsUri) {
-    // Scroll to console
     document.getElementById('console').scrollIntoView({ behavior: 'smooth' });
     
-    // Add spacer
     const divider = document.createElement('div');
     divider.className = 'terminal-line text-muted';
     divider.innerHTML = '------------------------------------------------';
     output.appendChild(divider);
 
-    // Initialize connection routine
     terminalState = 'auth_user';
     activeBurrow = burrowName;
     promptIndicator.textContent = `[username]:`;
@@ -677,16 +804,17 @@ function initTerminal() {
   const commands = {
     help: () => {
       return `Available commands:
-  <span class="text-white">help</span>         - Display this directory of commands.
-  <span class="text-white">status</span>       - Check state of local Burrow server.
-  <span class="text-white">tunnels</span>      - List federated secure S2S Tunnel connections.
-  <span class="text-white">warren</span>       - Search the swarm DHT catalogue (rabbit:// links).
-  <span class="text-white">connect</span>      - Connect & sign in to a remote Burrow.
-  <span class="text-white">download</span>     - Show download links for client and server.
-  <span class="text-white">matrix</span>       - Toggle Matrix green rain background.
-  <span class="text-white">mirrors</span>      - Toggle Cyber-Mystical cyan-purple rain.
-  <span class="text-white">rabbit</span>       - Show a secret from Wonderland.
-  <span class="text-white">clear</span>        - Clear console window buffer.`;
+  <span class="text-white">help</span>            - Display this directory of commands.
+  <span class="text-white">status</span>          - Check state of local Burrow server.
+  <span class="text-white">tunnels</span>         - List federated secure S2S Tunnel connections.
+  <span class="text-white">warren</span>          - Search the swarm DHT catalogue (rabbit:// links).
+  <span class="text-white">stampede</span>        - Run Warren Stampede load simulation benchmark.
+  <span class="text-white">connect</span>         - Connect & sign in to a remote Burrow.
+  <span class="text-white">download</span>        - Show download links for client and server.
+  <span class="text-white">matrix</span>          - Toggle Matrix green rain background.
+  <span class="text-white">mirrors</span>         - Toggle Cyber-Mystical cyan-purple rain.
+  <span class="text-white">rabbit</span>          - Show a secret from Wonderland.
+  <span class="text-white">clear</span>           - Clear console window buffer.`;
     },
     status: () => {
       return `[Burrow Status]
@@ -724,6 +852,29 @@ function initTerminal() {
       Bao Hash: <span class="text-glow">f9a8d7c6...</span> | Seeds: 9 | Leechers: 0
     - <span class="text-white">rabbit://9e8f7d...5c2b/pirate_radio_synthwave_vol4.ogg</span> (Size: 85.3 MB)
       Bao Hash: <span class="text-glow">7c8d9e0f...</span> | Seeds: 22 | Leechers: 3`;
+    },
+    stampede: () => {
+      setTimeout(() => {
+        printTerminalDirectLine("Driving 100 concurrent mock sessions over QUIC channels...", "text-muted");
+      }, 500);
+      
+      setTimeout(() => {
+        printTerminalDirectLine("Measuring packet RTT latencies and payload delivery stats...", "text-muted");
+      }, 1500);
+
+      setTimeout(() => {
+        printTerminalDirectLine(`\n[Warren Stampede Benchmark Results]
+  - Target:       wonderland.co (ws://127.0.0.1:4654)
+  - Sessions:     100 (100% QUIC streams)
+  - Avg Latency:  P50: 12ms | P95: 24ms | P99: 38ms
+  - Packet Loss:  0.00%
+  - Throughput:   4.2 GB/s inbound | 8.9 GB/s outbound (tokio-worker threadpool)
+  - Message rate: 6,400 chat messages/sec | 1,280 file slice requests/sec
+  
+  Benchmark complete. RHP core load performance: EXCELLENT.`, "text-glow-green");
+      }, 2500);
+
+      return "Initializing load testing harness (warren-stampede)...";
     },
     download: () => {
       return `[RabbitHole Software Downloads]
@@ -880,7 +1031,6 @@ function initTerminal() {
       }
       else if (command === 'connect') {
         let targetBurrow = args[0] || 'alice@wonderland';
-        // Validate if burrow exists
         const matched = BURROWS_DATA.find(b => b.name === targetBurrow);
         if (matched && matched.status === 'online') {
           terminalState = 'auth_user';
@@ -890,7 +1040,6 @@ function initTerminal() {
         } else if (matched && matched.status !== 'online') {
           outputText = `❌ Error: Cannot connect to '${targetBurrow}'. Host is offline.`;
         } else {
-          // Default connection parameters fallback
           terminalState = 'auth_user';
           activeBurrow = targetBurrow;
           outputText = `Connecting to ws://${targetBurrow} ... <span class="text-glow-green">CONNECTED</span>\nArgon2id login parameters loaded.\nEnter username (try 'alice'):`;
@@ -924,7 +1073,7 @@ function initTerminal() {
 }
 
 /* ----------------------------------------------------
-   7. IntersectionObserver Scroll Reveal Fallback
+   8. IntersectionObserver Scroll Reveal Fallback
    ---------------------------------------------------- */
 function initScrollFallback() {
   if (!CSS.supports('(animation-timeline: view()) and (animation-range: entry)')) {
@@ -957,7 +1106,7 @@ function initScrollFallback() {
 }
 
 /* ----------------------------------------------------
-   8. Light/Dark/System Theme Switcher Controller
+   9. Light/Dark/System Theme Switcher Controller
    ---------------------------------------------------- */
 function initThemeSwitcher() {
   const btn = document.getElementById('theme-switch-btn');

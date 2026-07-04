@@ -54,6 +54,7 @@
           <li><a href="#ecosystem" id="nav-eco">Ecosystem</a></li>
           <li><a href="#directory" id="nav-glass">Looking Glass</a></li>
           <li><a href="#legacy" id="nav-legacy">Legacy Doors</a></li>
+          <li><a href="#wishing-well" id="nav-well">Wishing Well</a></li>
           <li><a href="#get-started" id="nav-start">Get Started</a></li>
           <li><a href="https://mirrorward.co" target="_blank" class="glow-link-purple" style="font-weight: 600; border-bottom: 1px dashed var(--accent-purple); padding-bottom: 2px;">mirrorward.co &nearr;</a></li>
           <li><a href="#console" id="nav-console" class="cta-nav">Run Console</a></li>
@@ -470,6 +471,59 @@ LIST
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Wishing Well Section -->
+    <section id="wishing-well" class="scroll-animate">
+      <div class="section-container">
+        <div class="section-header">
+          <div class="badge" id="wishing-well-badge">RHP WISHING WELL</div>
+          <h2 class="section-title">The Wishing Well</h2>
+          <div class="title-bar"></div>
+          <p class="section-subtitle">
+            The sovereign request queue. Upvote pending protocol features, file allocations, or door additions.
+          </p>
+        </div>
+
+        <div class="wishing-grid">
+          <!-- Left side: List of wishes -->
+          <div class="wishes-panel glassmorphic">
+            <h3 class="panel-subtitle code-font" style="text-align: left; margin-bottom: 1.5rem; color: var(--accent-green);">&gt;_ ACTIVE REQUESTS</h3>
+            <div id="wishes-list" class="wishes-list">
+              <!-- Rendered dynamically via JS -->
+            </div>
+          </div>
+
+          <!-- Right side: Add a wish form -->
+          <div class="wish-form-card glassmorphic" style="padding: 2rem; text-align: left;">
+            <h3 class="panel-subtitle code-font" style="margin-bottom: 1rem; color: var(--accent-purple);">&gt;_ MAKE A WISH</h3>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem;">
+              Submit a new request to the gossip pool. Requires peer consensus nodes to seed.
+            </p>
+            <form id="new-wish-form">
+              <div class="form-group">
+                <label for="wish-title" class="code-font">Request Title</label>
+                <input type="text" id="wish-title" placeholder="e.g. Add Hotline chat log archiver" required autocomplete="off">
+              </div>
+              <div class="form-group">
+                <label for="wish-category" class="code-font">Category</label>
+                <select id="wish-category" required>
+                  <option value="Protocol">Protocol Core</option>
+                  <option value="Legacy">Legacy Surfaces</option>
+                  <option value="BBS">BBS & Doors</option>
+                  <option value="Warren">Warren Swarm</option>
+                  <option value="Client">Clients & UI</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label for="wish-desc" class="code-font">Description</label>
+                <textarea id="wish-desc" rows="3" placeholder="Explain the rationale behind this request..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary" style="width: 100%;">Cast Wish into Well</button>
+            </form>
           </div>
         </div>
       </div>
