@@ -258,7 +258,10 @@
           <div class="badge" id="tracker-badge">RHP LOOKING GLASS INDEX</div>
           <h2 class="section-title">The Looking Glass Directory</h2>
           <div class="title-bar"></div>
-          <p class="section-subtitle">Verifiable directory of gossiping Burrows. Inspect descriptors, verify cryptographic keys, and launch console connection.</p>
+          <p class="section-subtitle">
+            This tracker (<strong>rabbithole.directory</strong>) acts as the primary coordination Looking Glass node. 
+            Public Burrows announce signed descriptors to the gossip rendezvous endpoint at <code>tracker.rabbit.direct:4650</code> to surface in the index below.
+          </p>
         </div>
 
         <!-- Gossip Network Stats Embedded -->
@@ -592,6 +595,8 @@ LIST
               <span class="config-line">server_name = "alice@wonderland"</span>
               <span class="config-line">quic_addr = "0.0.0.0:4653"</span>
               <span class="config-line">ws_addr = "0.0.0.0:4654"</span>
+              <span class="comment"># Gossip signed descriptors to primary Looking Glass</span>
+              <span class="config-line">gossip_coordinators = ["tracker.rabbit.direct:4650"]</span>
               <span class="config-line">http_enabled = true</span>
               <span class="config-line">telnet_enabled = true</span>
             </div>
