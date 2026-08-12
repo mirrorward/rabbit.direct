@@ -4,7 +4,9 @@
    ========================================================================== */
 
 /* 1. Foundations & Reset */
-@layer reset, base, theme, components, layout, utilities;
+/* Only reset/theme/components are ever populated; ~70% of this file is
+   intentionally unlayered (unlayered rules win over all layers). */
+@layer reset, theme, components;
 
 @layer reset {
   *, *::before, *::after {
@@ -15,7 +17,7 @@
 
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 5rem;
+    scroll-padding-top: calc(var(--header-h) + 1rem);
     font-size: 16px;
     background-color: var(--bg-dark);
     color: var(--text-light);
@@ -24,12 +26,13 @@
   body {
     font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     line-height: 1.6;
-    overflow-x: hidden;
+    /* clip (not hidden) also blocks programmatic horizontal scroll of the page */
+    overflow-x: clip;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
   }
 
-  img, svg {
+  img, svg, canvas, video {
     max-width: 100%;
     display: block;
     height: auto;
@@ -82,12 +85,31 @@
     
     /* Layout Tokens */
     --max-width: 1200px;
+    --space-section: clamp(3.5rem, 2rem + 6vw, 6rem);
+    --space-gutter: clamp(1rem, 4vw, 2rem);
     --transition-smooth: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
     --transition-fast: all 0.2s ease;
     
     /* Interpolation spaces */
     --in-oklab: ;
     --in-oklch: ;
+
+    /* Header / Navigation */
+    --header-h: 68px;
+    --header-bg: rgba(10, 14, 23, 0.65);
+    --nav-overlay-bg: rgba(7, 9, 15, 0.92);
+    --focus-ring-color: var(--accent-cyan);
+
+    /* Motion tokens (animations pass) — later implementers consume these */
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --dur-fast: 0.2s;
+    --dur-med: 0.4s;
+
+    /* Sunken/subtle surfaces — tokenized so system-resolved light theme
+       matches explicit light (no attribute-only twins needed) */
+    --input-bg: rgba(0, 0, 0, 0.3);
+    --surface-subtle: rgba(13, 18, 30, 0.25);
+    --accent-green-glow-strong: rgba(0, 255, 102, 0.5);
   }
 
   @supports (linear-gradient(in oklab, white, black)) {
@@ -139,26 +161,55 @@
   left: 0;
   width: 100%;
   z-index: 100;
-  background: rgba(10, 14, 23, 0.65);
+  background: var(--header-bg);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--border-color);
-  transition: var(--transition-smooth);
+  /* Never transition `all` here — backdrop-filter repaints are expensive */
+  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+/* Compressed header once the page starts scrolling */
+#main-header.scrolled {
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.35);
+}
+
+#main-header.scrolled .header-container {
+  min-height: 56px;
+}
+
+[data-theme="light"] #main-header.scrolled {
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.12);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) #main-header.scrolled {
+    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.12);
+  }
 }
 
 .header-container {
-  max-width: var(--max-width);
+  max-width: min(1760px, 100%);
   margin: 0 auto;
-  padding: 1rem 2rem;
+  padding: 0 clamp(1rem, 3vw, 2.5rem);
+  min-height: var(--header-h);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 1.25rem;
+  transition: min-height 0.3s ease;
+}
+
+/* Scroll lock while the mobile nav overlay is open */
+html.nav-locked {
+  overflow: hidden;
 }
 
 .logo-link {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  flex-shrink: 0;
 }
 
 .logo-img {
@@ -179,7 +230,7 @@
 .logo-text {
   font-weight: 800;
   letter-spacing: 0.15em;
-  font-size: 1.25rem;
+  font-size: clamp(1rem, 0.85rem + 0.5vw, 1.25rem);
   background: linear-gradient(to right var(--in-oklab), var(--text-light) 60%, var(--accent-purple) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -200,20 +251,32 @@
   transition: var(--transition-smooth);
 }
 
+#main-nav {
+  flex-shrink: 0;
+  position: relative;
+}
+
 #main-nav ul {
   display: flex;
   align-items: center;
-  gap: 2rem;
+  gap: clamp(0.75rem, 0.25rem + 0.9vw, 1.75rem);
+  position: relative;
 }
 
 #main-nav a {
   font-weight: 400;
-  font-size: 0.95rem;
+  font-size: 0.875rem;
   color: var(--text-muted);
   transition: var(--transition-fast);
   letter-spacing: 0.05em;
   position: relative;
   padding: 0.25rem 0;
+  white-space: nowrap;
+}
+
+/* Section index labels — only visible inside the mobile overlay */
+.nav-index {
+  display: none;
 }
 
 #main-nav a::after {
@@ -255,39 +318,127 @@
   font-weight: 600;
 }
 
-/* Responsive Navigation */
-@media (max-width: 768px) {
+/* Scroll-spy active link (desktop) — the sliding indicator underlines it */
+#main-nav a.nav-active {
+  color: var(--text-light);
+}
+
+/* Sliding scroll-spy indicator, positioned against the nav ul via JS transform */
+#nav-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  height: 2px;
+  width: 0;
+  background: linear-gradient(90deg var(--in-oklab), var(--accent-purple), var(--accent-cyan));
+  box-shadow: 0 0 8px var(--accent-purple-glow);
+  border-radius: 2px;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+/* Responsive Navigation — "Through the Looking Glass" full-screen overlay */
+@media (max-width: 1279.98px) {
   .menu-toggle {
     display: flex;
-  }
-  
-  #main-nav {
-    position: fixed;
-    top: 60px;
-    right: -100%;
-    width: 80%;
-    height: calc(100vh - 60px);
-    background: rgba(7, 9, 15, 0.95);
-    backdrop-filter: blur(20px);
-    border-left: 1px solid var(--border-color);
-    transition: 0.4s ease-in-out;
-  }
-  
-  #main-nav.active {
-    right: 0;
-  }
-  
-  #main-nav ul {
-    flex-direction: column;
-    padding: 3rem 2rem;
-    align-items: flex-start;
-    gap: 2.5rem;
-  }
-  
-  #main-nav a {
-    font-size: 1.2rem;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
   }
 
+  #main-nav {
+    position: fixed;
+    inset: var(--header-h) 0 0 0;
+    width: 100%;
+    height: auto;
+    background: var(--nav-overlay-bg);
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    transform: translateX(100%);
+    visibility: hidden;
+    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.45s;
+    overflow-y: auto;
+    border-left: none;
+  }
+
+  #main-nav.active {
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s, 0s;
+  }
+
+  /* CRT scanline flourish over the overlay (theme-aware via accent token) */
+  #main-nav::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent 0 2px,
+      color-mix(in oklab, var(--accent-green) 3%, transparent) 2px 4px
+    );
+  }
+
+  #main-nav ul {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: clamp(2rem, 8vh, 4rem) clamp(1.5rem, 6vw, 3rem);
+    gap: clamp(1.25rem, 3.5vh, 2rem);
+  }
+
+  #main-nav a {
+    font-size: clamp(1.35rem, 5vw, 1.75rem);
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    min-height: 44px;
+  }
+
+  .nav-index {
+    display: inline;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  #main-nav a.nav-active {
+    color: var(--accent-green);
+  }
+
+  #main-nav a.nav-active .nav-index {
+    color: var(--accent-green);
+  }
+
+  #nav-indicator {
+    display: none;
+  }
+
+  /* Staggered link reveal as the overlay slides in */
+  #main-nav li {
+    opacity: 0;
+    transform: translateX(24px);
+    transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  #main-nav.active li {
+    opacity: 1;
+    transform: none;
+  }
+
+  #main-nav.active li:nth-child(1) { transition-delay: 0.05s; }
+  #main-nav.active li:nth-child(2) { transition-delay: 0.10s; }
+  #main-nav.active li:nth-child(3) { transition-delay: 0.15s; }
+  #main-nav.active li:nth-child(4) { transition-delay: 0.20s; }
+  #main-nav.active li:nth-child(5) { transition-delay: 0.25s; }
+  #main-nav.active li:nth-child(6) { transition-delay: 0.30s; }
+  #main-nav.active li:nth-child(7) { transition-delay: 0.35s; }
+  #main-nav.active li:nth-child(8) { transition-delay: 0.40s; }
+
+  .menu-toggle.active .bar {
+    background-color: var(--accent-green);
+  }
   .menu-toggle.active .bar:nth-child(1) {
     transform: translateY(8px) rotate(45deg);
   }
@@ -318,12 +469,12 @@
     background: linear-gradient(135deg var(--in-oklch), var(--accent-purple), var(--accent-cyan));
     color: var(--text-light);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 4px 15px rgba(184, 41, 203, 0.25);
+    box-shadow: 0 4px 15px rgba(193, 73, 224, 0.25);
   }
 
   .btn-primary:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(184, 41, 203, 0.4);
+    box-shadow: 0 6px 20px rgba(193, 73, 224, 0.4);
     border-color: rgba(255, 255, 255, 0.2);
   }
 
@@ -352,9 +503,14 @@
     font-size: 0.75rem;
     font-family: var(--font-mono);
     letter-spacing: 0.1em;
-    margin-bottom: 1.5rem;
     box-shadow: 0 0 10px rgba(0, 255, 102, 0.08);
     animation: pulse-glow 2s infinite ease-in-out;
+  }
+
+  /* Badge margins are contextual, not baked into the component */
+  #hero .badge,
+  .section-header .badge {
+    margin-bottom: 1.5rem;
   }
 
   /* Glassmorphism Panel */
@@ -364,12 +520,17 @@
     -webkit-backdrop-filter: blur(12px) saturate(160%);
     border: 1px solid var(--border-color);
     border-radius: 8px;
-    transition: var(--transition-smooth);
+    /* Explicit list — backdrop-filter must never be in a transition */
+    transition:
+      transform 0.3s var(--ease-out-expo),
+      background-color 0.3s ease,
+      border-color 0.3s ease,
+      box-shadow 0.3s ease;
   }
 
   .glassmorphic:hover {
     background: var(--bg-card-hover);
-    border-color: rgba(255, 255, 255, 0.15);
+    border-color: color-mix(in oklab, var(--text-light) 18%, transparent);
   }
   
   /* Text & Glow utilities */
@@ -415,6 +576,17 @@
   .text-white {
     color: var(--text-light);
   }
+  .text-purple {
+    color: var(--accent-purple);
+  }
+  .text-green {
+    color: var(--accent-green);
+  }
+
+  /* Showcase figures shown beside live counters */
+  .stat-static {
+    opacity: 0.85;
+  }
 
   .blink {
     animation: blinker 1s step-end infinite;
@@ -426,11 +598,12 @@
 #hero {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
+  /* minmax(0, …) text column + fluid portal — fixes the 993–1100px overflow */
+  grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
   align-items: center;
   max-width: var(--max-width);
   margin: 0 auto;
-  padding: 6rem 2rem 3rem 2rem;
+  padding: calc(var(--header-h) + clamp(2rem, 6vh, 4rem)) var(--space-gutter) 3rem;
   gap: 3rem;
 }
 
@@ -451,6 +624,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  min-width: 0;
 }
 
 @media (max-width: 992px) {
@@ -494,8 +668,9 @@
 }
 
 .portal-mirror {
-  width: 320px;
-  height: 320px;
+  width: clamp(240px, 24vw, 320px);
+  aspect-ratio: 1;
+  height: auto;
   position: relative;
   cursor: pointer;
   transform-style: preserve-3d;
@@ -510,7 +685,7 @@
   background: linear-gradient(45deg var(--in-oklch), var(--accent-purple), var(--accent-green));
   padding: 4px;
   box-shadow: 
-    0 0 30px rgba(184, 41, 203, 0.3),
+    0 0 30px rgba(193, 73, 224, 0.3),
     0 0 60px rgba(0, 255, 102, 0.1),
     inset 0 0 20px rgba(255, 255, 255, 0.2);
   display: flex;
@@ -550,7 +725,7 @@
   width: 75%;
   height: 75%;
   object-fit: contain;
-  filter: hue-rotate(240deg) brightness(1.2);
+  filter: drop-shadow(0 0 15px var(--accent-green));
   transition: var(--transition-smooth);
 }
 
@@ -610,7 +785,7 @@
   bottom: -40px;
   width: 220px;
   height: 20px;
-  background: radial-gradient(ellipse at center, rgba(184, 41, 203, 0.25) 0%, transparent 70%);
+  background: radial-gradient(ellipse at center, rgba(193, 73, 224, 0.25) 0%, transparent 70%);
   filter: blur(5px);
   z-index: -1;
   animation: shadow-scale 6s infinite ease-in-out;
@@ -618,7 +793,19 @@
 
 /* Sections - General Container */
 section {
-  padding: 6rem 2rem;
+  padding: var(--space-section) var(--space-gutter);
+}
+
+/* Anchor targets clear the fixed header (belt and braces alongside the
+   html scroll-padding-top set in the reset layer — never redefine that) */
+section[id] {
+  scroll-margin-top: calc(var(--header-h) + 1rem);
+}
+
+/* Stats strip section right under the hero (was inline padding) */
+.stats-strip {
+  padding-top: 0;
+  padding-bottom: 2rem;
 }
 
 .section-container {
@@ -627,7 +814,7 @@ section {
 }
 
 .section-header {
-  margin-bottom: 4rem;
+  margin-bottom: clamp(2.5rem, 5vw, 4rem);
   text-align: center;
 }
 
@@ -690,7 +877,7 @@ section {
   font-style: italic;
   font-size: 1.1rem;
   color: var(--text-light);
-  background: rgba(184, 41, 203, 0.04);
+  background: rgba(193, 73, 224, 0.04);
   padding-top: 1rem;
   padding-bottom: 1rem;
   border-radius: 0 8px 8px 0;
@@ -699,7 +886,7 @@ section {
 .manifest-card {
   padding: 2.5rem;
   border: 1px solid rgba(193, 73, 224, 0.15);
-  box-shadow: 0 10px 30px rgba(184, 41, 203, 0.05);
+  box-shadow: 0 10px 30px rgba(193, 73, 224, 0.05);
 }
 
 .manifest-card .card-title {
@@ -806,7 +993,7 @@ section {
 /* Specific glows */
 .hover-glow-purple:hover {
   border-color: var(--border-glow-purple);
-  box-shadow: 0 10px 30px rgba(184, 41, 203, 0.08);
+  box-shadow: 0 10px 30px rgba(193, 73, 224, 0.08);
 }
 .hover-glow-purple:hover .eco-icon {
   color: var(--accent-purple);
@@ -1068,38 +1255,13 @@ section {
 .radio-player-mock {
   padding: 2rem;
   border: 1px solid rgba(193, 73, 224, 0.2);
-  box-shadow: 0 10px 30px rgba(184, 41, 203, 0.08);
+  box-shadow: 0 10px 30px rgba(193, 73, 224, 0.08);
   border-radius: 8px;
   background: rgba(13, 18, 30, 0.7);
 }
 
-.radio-visualizer {
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  height: 60px;
-  gap: 4px;
-  margin-bottom: 1.5rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  padding-bottom: 0.5rem;
-}
-
-.bar-vis {
-  width: 6px;
-  background: var(--accent-purple);
-  border-radius: 3px 3px 0 0;
-  animation: bounce-vis 1.2s ease infinite alternate;
-}
-
-.bar-vis:nth-child(even) {
-  background: var(--accent-green);
-  animation-duration: 0.8s;
-}
-
-.bar-vis:nth-child(3n) {
-  background: var(--accent-cyan);
-  animation-duration: 1.5s;
-}
+/* (visualizer bars live in section "Radio Visualizer Oscillating Bars" below —
+   the old duplicate height-animation system was removed by the animations pass) */
 
 .radio-info {
   text-align: center;
@@ -1109,9 +1271,9 @@ section {
 .radio-badge {
   font-size: 0.65rem;
   font-family: var(--font-mono);
-  background: rgba(184, 41, 203, 0.1);
+  background: rgba(193, 73, 224, 0.1);
   color: var(--accent-purple);
-  border: 1px solid rgba(184, 41, 203, 0.2);
+  border: 1px solid rgba(193, 73, 224, 0.2);
   padding: 0.2rem 0.6rem;
   border-radius: 50px;
   display: inline-block;
@@ -1253,7 +1415,10 @@ section {
 
 .terminal-line {
   margin: 0;
-  word-break: break-all;
+  /* break-word (not break-all) — long tokens wrap only at overflow point,
+     never 'initiali zed.' mid-word breaks */
+  overflow-wrap: break-word;
+  word-break: normal;
   white-space: pre-wrap;
 }
 
@@ -1274,21 +1439,27 @@ section {
 }
 
 #terminal-input-field {
-  flex-grow: 1;
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
   background: transparent;
-  color: var(--text-light);
+  color: #e9efe9; /* intentional always-dark CRT surface */
   border: none;
   font-family: var(--font-mono);
   font-size: 0.9rem;
-  caret-color: var(--accent-green);
+  caret-color: #00ff66;
 }
 
-/* 8. Footer */
+/* 8. Footer
+   DELIBERATELY always-dark ("the underground") in both themes — internal text
+   colors are hardcoded to light grays so light-theme tokens can never invert
+   them into dark-on-dark. */
 footer {
   background: #05070c;
-  border-top: 1px solid var(--border-color);
-  padding: 5rem 2rem 2.5rem 2rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: var(--space-section) var(--space-gutter) 2.5rem;
   position: relative;
+  color: #9aa3b2;
 }
 
 .footer-container {
@@ -1316,22 +1487,27 @@ footer {
   box-shadow: 0 0 15px var(--accent-purple-glow);
 }
 
+.footer-brand-text {
+  color: #9aa3b2; /* always-dark footer */
+  max-width: 36ch;
+}
+
 .footer-brand-name {
   font-weight: 800;
   font-size: 1.35rem;
   letter-spacing: 0.1em;
   display: block;
-  color: var(--text-light);
+  color: #e5e9f0; /* always-dark footer: fixed light heading */
 }
 
 .footer-brand-tagline {
   font-size: 0.8rem;
-  color: var(--text-muted);
+  color: #9aa3b2; /* always-dark footer: fixed light-gray body */
 }
 
 .footer-links {
   display: flex;
-  gap: 4rem;
+  gap: clamp(1.5rem, 4vw, 3rem);
   flex-wrap: wrap;
 }
 
@@ -1339,7 +1515,7 @@ footer {
   font-size: 0.85rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--text-light);
+  color: #e5e9f0; /* always-dark footer */
   margin-bottom: 1.5rem;
   font-family: var(--font-mono);
 }
@@ -1347,18 +1523,23 @@ footer {
 .link-group ul {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  /* Tighter gap compensates for the 40px tap-target link height below */
+  gap: 0.35rem;
 }
 
 .link-group a {
-  color: var(--text-muted);
+  color: #9aa3b2; /* always-dark footer */
   font-size: 0.95rem;
   transition: var(--transition-fast);
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0.25rem 0;
 }
 
 .link-group a:hover {
-  color: var(--accent-green);
-  text-shadow: 0 0 5px var(--accent-green-glow);
+  color: #00ff66; /* fixed Matrix green — footer never inherits light accents */
+  text-shadow: 0 0 5px rgba(0, 255, 102, 0.35);
 }
 
 .footer-bottom {
@@ -1370,9 +1551,19 @@ footer {
   justify-content: space-between;
   align-items: center;
   font-size: 0.8rem;
-  color: var(--text-muted);
+  color: #9aa3b2; /* always-dark footer */
   flex-wrap: wrap;
   gap: 1.5rem;
+}
+
+/* Mirrorward links inside the always-dark footer keep dark-theme purple */
+footer .glow-link-purple {
+  border-bottom-color: #d946ef;
+}
+
+footer .glow-link-purple:hover {
+  color: #d946ef;
+  text-shadow: 0 0 8px rgba(193, 73, 224, 0.35);
 }
 
 .muted-credits {
@@ -1408,10 +1599,11 @@ footer {
   100% { transform: scale(1); opacity: 0.6; }
 }
 
+/* Badge pulse reads its hue from --badge-glow so cyan/purple badges don't
+   pulse green (defaults to the green glow) */
 @keyframes pulse-glow {
-  0% { box-shadow: 0 0 10px rgba(0, 255, 102, 0.08); border-color: rgba(0, 255, 102, 0.4); }
-  50% { box-shadow: 0 0 20px rgba(0, 255, 102, 0.25); border-color: rgba(0, 255, 102, 0.8); }
-  100% { box-shadow: 0 0 10px rgba(0, 255, 102, 0.08); border-color: rgba(0, 255, 102, 0.4); }
+  0%, 100% { box-shadow: 0 0 0 0 var(--badge-glow, var(--accent-green-glow)); }
+  50% { box-shadow: 0 0 12px 4px transparent; }
 }
 
 @keyframes blinker {
@@ -1421,11 +1613,6 @@ footer {
 @keyframes fade-in {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes bounce-vis {
-  0% { height: 10px; }
-  100% { height: 50px; }
 }
 
 /* 10. Scroll-Driven Reveal Animations (Progressive Enhancement) */
@@ -1442,23 +1629,11 @@ footer {
       }
     }
     
-    @keyframes fade-out-exit {
-      from {
-        opacity: 1;
-        transform: translateY(0);
-      }
-      to {
-        opacity: 0;
-        transform: translateY(-40px);
-      }
-    }
-
+    /* Entry reveal only — content must never fade while being read */
     .scroll-animate {
-      animation:
-        reveal-up auto linear backwards,
-        fade-out-exit auto linear forwards;
+      animation: reveal-up auto linear backwards;
       animation-timeline: view();
-      animation-range: entry 10% entry 40%, exit 80% exit 100%;
+      animation-range: entry 10% entry 40%;
     }
   }
 }
@@ -1475,30 +1650,43 @@ footer {
   border-color: var(--accent-cyan);
   color: var(--accent-cyan);
   box-shadow: 0 0 10px rgba(56, 189, 248, 0.08);
+  --badge-glow: var(--accent-cyan-glow); /* cyan badge pulses cyan, not green */
+}
+
+.stats-panel {
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+/* Embedded sub-panel inside the directory section (was inline styles) */
+.stats-panel-embedded {
+  padding: 1.25rem clamp(1rem, 3vw, 2rem);
+  margin-bottom: 2.5rem;
+  background: rgba(13, 18, 30, 0.35);
 }
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: clamp(1rem, 3vw, 2rem);
   text-align: center;
 }
 
 .stat-item {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.35rem;
+  min-width: 0;
 }
 
 .stat-label {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   color: var(--text-muted);
 }
 
 .stat-value {
-  font-size: 2.2rem;
+  font-size: clamp(1.4rem, 1rem + 1.5vw, 2rem);
   font-weight: 800;
 }
 
@@ -1506,9 +1694,9 @@ footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 2rem;
-  padding: 1.5rem 2rem;
-  margin-bottom: 2.5rem;
+  gap: 0.75rem;
+  padding: clamp(1rem, 3vw, 1.5rem) clamp(1rem, 3.5vw, 2rem);
+  margin-bottom: 2rem;
   flex-wrap: wrap;
 }
 
@@ -1516,7 +1704,8 @@ footer {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  flex-grow: 1;
+  flex: 1 1 220px;
+  min-width: 0;
   max-width: 500px;
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--border-color);
@@ -1544,6 +1733,7 @@ footer {
 
 .filter-btn {
   padding: 0.5rem 1.25rem;
+  min-height: 40px;
   border-radius: 4px;
   font-size: 0.85rem;
   font-weight: 600;
@@ -1569,20 +1759,21 @@ footer {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  margin-bottom: 5rem;
+  margin-bottom: 2rem; /* stacks inside section padding — 5rem was double-spacing */
 }
 
 .burrow-row {
   display: grid;
-  grid-template-columns: auto 1.2fr auto 1.2fr auto;
+  grid-template-columns: auto minmax(0, 1.2fr) auto minmax(0, 1.2fr) auto;
   align-items: center;
   gap: 2rem;
-  padding: 1.5rem 2rem;
+  padding: clamp(1rem, 3vw, 1.5rem) clamp(1rem, 3.5vw, 2rem);
 }
 
-@media (max-width: 992px) {
+/* Badges + sparkline persist through tablet widths; they only leave ≤768 */
+@media (max-width: 768px) {
   .burrow-row {
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 1.5rem;
   }
   .burrow-row .sparkline-container,
@@ -1591,12 +1782,15 @@ footer {
   }
 }
 
-@media (max-width: 576px) {
+/* Single-column stack stays left-aligned — centered rows fight the
+   terminal identity */
+@media (max-width: 480px) {
   .burrow-row {
     grid-template-columns: 1fr;
     gap: 1rem;
-    text-align: center;
-    justify-items: center;
+  }
+  .burrow-indicator-wrapper {
+    justify-content: flex-start;
   }
 }
 
@@ -1627,6 +1821,7 @@ footer {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  min-width: 0;
 }
 
 .burrow-name {
@@ -1635,12 +1830,28 @@ footer {
   color: var(--text-light);
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+/* SysOp byline in the row template (was inline styles in main.js) */
+.burrow-sysop {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .burrow-desc {
   font-size: 0.9rem;
   color: var(--text-muted);
+  overflow-wrap: anywhere;
+  /* Two-line clamp: long descriptor URIs can no longer blow row width */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .badges-container {
@@ -1676,32 +1887,92 @@ footer {
   font-size: 0.7rem;
   font-family: var(--font-mono);
   color: var(--text-muted);
+  white-space: nowrap; /* '7D UPTIME: 99.8%' stays one line */
 }
 
 .sparkline-svg {
   width: 100px;
-  height: 20px;
+  height: 28px;
   stroke: var(--accent-green);
   stroke-width: 1.5px;
   fill: none;
 }
 
-/* Modals */
-.modal {
+@media (max-width: 1200px) {
+  .sparkline-svg {
+    width: 72px;
+  }
+}
+
+/* Modals — native <dialog> path ([open]) + classList fallback (.active).
+   The global reset's margin:0 killed the UA's dialog centering, and the old
+   display:none base state left showModal()'d dialogs invisible while the
+   body scroll-lock stuck — margin:auto and the [open] rule restore both. */
+dialog.modal {
+  display: none; /* closed */
+}
+
+dialog.modal[open],
+.modal.active {
+  display: flex; /* [open] = native path, .active = fallback */
+}
+
+/* Native path: the dialog itself is the centered panel in the top layer */
+dialog.modal[open] {
+  flex-direction: column;
+  position: fixed;
+  inset: 0;
+  margin: auto; /* restores UA centering */
+  width: min(720px, calc(100vw - 2rem));
+  max-height: min(85vh, 900px);
+  max-height: min(85dvh, 900px);
+  padding: 0;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 8px;
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.7),
+    0 0 30px rgba(56, 189, 248, 0.08);
+  animation: fade-in 0.3s ease;
+}
+
+/* Replaces the overlay div the fallback wrapper used to provide */
+dialog.modal::backdrop {
+  background: rgba(7, 9, 15, 0.7);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* The inner panel stops double-framing when the dialog carries the chrome */
+dialog.modal[open] .modal-content {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  flex: 1;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* Fallback path (no showModal support): the dialog becomes a fixed overlay
+   wrapper and .modal-content keeps its own framed-panel styling */
+.modal.active:not([open]) {
   position: fixed;
   inset: 0;
   background: rgba(7, 9, 15, 0.85);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   z-index: 1000;
-  display: none; /* Controlled by JS */
   justify-content: center;
   align-items: center;
   padding: 2rem;
   animation: fade-in 0.3s ease;
-}
-
-.modal.active {
-  display: flex;
 }
 
 .modal-content {
@@ -1711,7 +1982,7 @@ footer {
   display: flex;
   flex-direction: column;
   border-color: rgba(56, 189, 248, 0.25);
-  box-shadow: 
+  box-shadow:
     0 20px 50px rgba(0, 0, 0, 0.7),
     0 0 30px rgba(56, 189, 248, 0.08);
   overflow: hidden;
@@ -1747,7 +2018,8 @@ footer {
 .modal-body {
   padding: 1.5rem;
   overflow-y: auto;
-  flex-grow: 1;
+  flex: 1;
+  min-height: 0;
 }
 
 .modal-tabs {
@@ -1756,6 +2028,7 @@ footer {
   border-bottom: 1px solid var(--border-color);
   padding-bottom: 0.75rem;
   margin-bottom: 1.5rem;
+  overflow-x: auto; /* tab row scrolls inside itself on narrow screens */
 }
 
 .modal-tab-btn {
@@ -1765,6 +2038,9 @@ footer {
   cursor: pointer;
   position: relative;
   padding-bottom: 0.5rem;
+  min-height: 40px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .modal-tab-btn.active {
@@ -1795,7 +2071,7 @@ footer {
   gap: 1.5rem;
 }
 
-@media (max-width: 576px) {
+@media (max-width: 480px) {
   .descriptor-info-grid {
     grid-template-columns: 1fr;
   }
@@ -1831,11 +2107,13 @@ footer {
 
 .info-plan-text {
   font-size: 0.95rem;
-  padding: 1rem;
-  background: rgba(255, 255, 255, 0.02);
+  font-family: var(--font-mono);
+  margin: 0;
+  padding: 0.75rem;
+  background: var(--input-bg);
   border: 1px solid var(--border-color);
   border-radius: 4px;
-  line-height: 1.5;
+  line-height: 1.4;
   color: var(--text-light);
   white-space: pre-wrap;
 }
@@ -1852,11 +2130,21 @@ footer {
 }
 
 .modal-footer {
-  padding: 1.5rem;
+  padding: 1rem 1.5rem;
   border-top: 1px solid var(--border-color);
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 1rem;
+  gap: 0.75rem;
+}
+
+@media (max-width: 480px) {
+  .modal-footer {
+    flex-direction: column;
+  }
+  .modal-footer .btn {
+    width: 100%;
+  }
 }
 
 /* Verification animations and status */
@@ -1866,7 +2154,7 @@ footer {
 
 @keyframes flash-verify-glow {
   0% { box-shadow: 0 0 0px rgba(0, 255, 102, 0); }
-  50% { box-shadow: 0 0 25px var(--accent-green-glow); border-color: var(--accent-green); }
+  50% { box-shadow: 0 0 25px var(--accent-green-glow-strong); border-color: var(--accent-green); }
   100% { box-shadow: 0 0 0px rgba(0, 255, 102, 0); }
 }
 
@@ -1877,13 +2165,36 @@ footer {
   border: 1px solid var(--border-color);
   border-radius: 30px;
   color: var(--text-muted);
-  margin-left: 1rem;
-  margin-right: auto;
+  /* The only shrinkable header flex child — ellipsizes under pressure instead
+     of overlapping siblings; hidden entirely below 1440px */
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  margin-right: 1rem;
+  display: none;
 }
-@media (max-width: 768px) {
+
+@media (min-width: 1440px) {
   .host-badge {
-    display: none;
+    display: inline-block;
   }
+}
+
+.hb-domain {
+  color: var(--text-muted);
+}
+
+.hb-path {
+  color: var(--accent-green);
+  transition: opacity 0.2s ease;
+}
+
+.hb-verified {
+  color: var(--accent-cyan);
+  margin-left: 0.4rem;
 }
 
 /* ==========================================================================
@@ -1918,15 +2229,30 @@ footer {
   letter-spacing: 0.05em;
 }
 
-@media (max-width: 768px) {
+/* Small-screen header fit: icon-only theme button, tighter wordmark */
+@media (max-width: 480px) {
+  .theme-btn-text {
+    display: none;
+  }
+
   .theme-btn {
-    margin-left: auto;
-    margin-right: 1rem;
-    padding: 0.35rem 0.7rem;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0.5rem;
   }
 }
 
-/* Light Theme Variables Overrides */
+@media (max-width: 400px) {
+  .logo-text {
+    font-size: 1rem;
+    letter-spacing: 0.1em;
+  }
+}
+
+/* Light Theme Variables Overrides
+   MIRROR EDIT: this palette exists TWICE (explicit [data-theme="light"] here,
+   system-resolved prefers-color-scheme twin below) — change the twin block too. */
 :root[data-theme="light"] {
   --bg-dark: oklch(95% 0.015 240);       /* Soft Alabaster */
   --bg-card: rgba(255, 255, 255, 0.45);  /* Frosted White Glass */
@@ -1948,10 +2274,19 @@ footer {
   --border-color: rgba(0, 0, 0, 0.08);
   --border-glow-purple: rgba(184, 41, 203, 0.25);
   --border-glow-green: rgba(0, 180, 70, 0.25);
-  
+
   --vignette-color: rgba(240, 242, 245, 0.9);
+
+  --header-bg: rgba(248, 250, 252, 0.72);
+  --nav-overlay-bg: rgba(240, 242, 245, 0.95);
+
+  --input-bg: rgba(255, 255, 255, 0.65);
+  --surface-subtle: rgba(255, 255, 255, 0.5);
+  --accent-green-glow-strong: rgba(0, 180, 70, 0.3);
 }
 
+/* MIRROR EDIT: system-resolved twin of the light palette above — change the
+   explicit [data-theme="light"] block too. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     --bg-dark: oklch(95% 0.015 240);       /* Soft Alabaster */
@@ -1974,8 +2309,15 @@ footer {
     --border-color: rgba(0, 0, 0, 0.08);
     --border-glow-purple: rgba(184, 41, 203, 0.25);
     --border-glow-green: rgba(0, 180, 70, 0.25);
-    
+
     --vignette-color: rgba(240, 242, 245, 0.9);
+
+    --header-bg: rgba(248, 250, 252, 0.72);
+    --nav-overlay-bg: rgba(240, 242, 245, 0.95);
+
+    --input-bg: rgba(255, 255, 255, 0.65);
+    --surface-subtle: rgba(255, 255, 255, 0.5);
+    --accent-green-glow-strong: rgba(0, 180, 70, 0.3);
   }
 }
 
@@ -1987,7 +2329,7 @@ footer {
   margin-top: 2rem;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 992px) {
   .wishing-grid {
     grid-template-columns: 1fr;
   }
@@ -1999,6 +2341,7 @@ footer {
   gap: 1rem;
 }
 
+/* Theme-aware via tokens — no [data-theme="light"] twins needed */
 .wish-item {
   display: flex;
   justify-content: space-between;
@@ -2006,22 +2349,16 @@ footer {
   padding: 1.25rem;
   border-radius: 8px;
   border: 1px solid var(--border-color);
-  background: rgba(13, 18, 30, 0.25);
-  transition: var(--transition-smooth);
-}
-
-[data-theme="light"] .wish-item {
-  background: rgba(255, 255, 255, 0.25);
+  background: var(--surface-subtle);
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
 .wish-item:hover {
-  border-color: rgba(0, 255, 102, 0.35);
-  background: rgba(13, 18, 30, 0.4);
-}
-
-[data-theme="light"] .wish-item:hover {
-  background: rgba(255, 255, 255, 0.5);
-  border-color: rgba(0, 180, 70, 0.35);
+  border-color: var(--border-glow-green);
+  background: var(--bg-card-hover);
 }
 
 .wish-votes {
@@ -2035,6 +2372,7 @@ footer {
   border-radius: 6px;
   border: 1px solid var(--border-color);
   min-width: 60px;
+  flex-shrink: 0;
 }
 
 .wish-votes-count {
@@ -2049,6 +2387,11 @@ footer {
   font-size: 1rem;
   color: var(--text-muted);
   transition: var(--transition-fast);
+  min-width: 40px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .wish-vote-btn:hover {
@@ -2059,7 +2402,36 @@ footer {
 
 .wish-details {
   flex-grow: 1;
-  margin: 0 1.5rem;
+  min-width: 0;
+  margin: 0 clamp(0.75rem, 2.5vw, 1.5rem);
+}
+
+/* Wish card text (was inline styles in the main.js template) */
+.wish-title {
+  font-weight: 600;
+  font-size: 1.05rem;
+  margin-bottom: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.wish-blurb {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.wish-cat-badge {
+  font-size: 0.65rem;
+}
+
+.wish-seeding {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  margin-left: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .wish-meta {
@@ -2067,6 +2439,8 @@ footer {
   gap: 0.75rem;
   align-items: center;
   margin-top: 0.5rem;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .wish-status-badge {
@@ -2121,7 +2495,8 @@ footer {
 .form-group input,
 .form-group select,
 .form-group textarea {
-  background: rgba(0, 0, 0, 0.3);
+  width: 100%;
+  background: var(--input-bg); /* theme-aware token — no light twin needed */
   border: 1px solid var(--border-color);
   padding: 0.75rem;
   border-radius: 6px;
@@ -2131,11 +2506,9 @@ footer {
   transition: var(--transition-fast);
 }
 
-[data-theme="light"] .form-group input,
-[data-theme="light"] .form-group select,
-[data-theme="light"] .form-group textarea {
-  background: rgba(255, 255, 255, 0.5);
-  color: var(--text-light);
+/* Last field before the submit button (was an inline margin in index.html) */
+#new-wish-form .form-group:last-of-type {
+  margin-bottom: 1.5rem;
 }
 
 .form-group input:focus,
@@ -2169,8 +2542,9 @@ footer {
   100% { opacity: 0.985; }
 }
 
+/* A slow CRT breath, not a strobe (was 0.15s infinite) */
 .terminal-body {
-  animation: crt-flicker 0.15s infinite;
+  animation: crt-flicker 4s steps(2, jump-none) infinite;
 }
 
 /* Radio Visualizer Oscillating Bars Animation */
@@ -2185,16 +2559,28 @@ footer {
   gap: 4px;
   height: 40px;
   padding: 10px 0;
+  margin-bottom: 1.25rem;
 }
 
+/* Rest state: bars visibly settle when the stream is paused */
 .radio-visualizer .bar-vis {
   flex-grow: 1;
+  height: 100%;
   background: var(--accent-green);
   border-radius: 2px;
   transform-origin: bottom;
-  transform: scaleY(0.3);
-  transition: transform 0.2s ease;
+  transform: scaleY(0.25);
+  transition: transform 0.3s ease;
 }
+
+/* Per-bar EQ heights come from CSS, not inline styles */
+.radio-visualizer .bar-vis:nth-child(1) { height: 60%; }
+.radio-visualizer .bar-vis:nth-child(2) { height: 80%; }
+.radio-visualizer .bar-vis:nth-child(3) { height: 45%; }
+.radio-visualizer .bar-vis:nth-child(4) { height: 95%; }
+.radio-visualizer .bar-vis:nth-child(5) { height: 70%; }
+.radio-visualizer .bar-vis:nth-child(6) { height: 30%; }
+.radio-visualizer .bar-vis:nth-child(7) { height: 85%; }
 
 .radio-visualizer.playing .bar-vis {
   animation: bounce-bar 0.6s ease-in-out infinite alternate;
@@ -2222,6 +2608,24 @@ footer {
   text-shadow: 0 0 6px var(--accent-green-glow);
 }
 
+/* Scrolling "NOW PLAYING" marquee — two duplicated spans loop seamlessly
+   (the global reduced-motion block freezes it) */
+.radio-title-track {
+  overflow: hidden;
+  white-space: nowrap;
+  display: flex;
+  gap: 2rem;
+  margin-bottom: 1rem;
+}
+
+@keyframes marquee {
+  to { transform: translateX(calc(-100% - 2rem)); }
+}
+
+.animate-marquee > span {
+  animation: marquee 14s linear infinite;
+}
+
 /* Animated Sparkline Drawing Path */
 @keyframes draw-sparkline {
   from {
@@ -2232,11 +2636,700 @@ footer {
   }
 }
 
+/* Sparklines sit fully drawn by default; the self-drawing stroke only fires
+   on rows that are new or changed since the previous render (renderDirectory
+   sets .row-new / .row-updated) — not on every SSE snapshot. */
 .sparkline-svg path {
   stroke-dasharray: 150;
-  stroke-dashoffset: 150;
-  animation: draw-sparkline 1.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  stroke-dashoffset: 0;
+}
+
+.burrow-row.row-new .sparkline-svg path,
+.burrow-row.row-updated .sparkline-svg path {
+  animation: draw-sparkline 1.8s var(--ease-out-expo) forwards;
 }
 
 
 
+
+/* ==========================================================================
+   Live Looking Glass Feed (SSE realtime directory)
+   ========================================================================== */
+
+.feed-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-muted);
+}
+
+.feed-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.feed-status.feed-live {
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+  box-shadow: 0 0 12px var(--accent-green-glow);
+}
+
+.feed-status.feed-live .feed-dot {
+  background: var(--accent-green);
+  box-shadow: 0 0 8px var(--accent-green-glow);
+  animation: feed-pulse 1.6s ease-in-out infinite;
+}
+
+.feed-status.feed-connecting,
+.feed-status.feed-reconnecting {
+  border-color: rgba(250, 204, 21, 0.5);
+  color: oklch(85% 0.15 95);
+}
+
+.feed-status.feed-connecting .feed-dot,
+.feed-status.feed-reconnecting .feed-dot {
+  background: oklch(85% 0.15 95);
+  animation: feed-pulse 0.9s ease-in-out infinite;
+}
+
+.feed-status.feed-showcase {
+  border-color: var(--accent-purple);
+  color: var(--accent-purple);
+}
+
+.feed-status.feed-showcase .feed-dot {
+  background: var(--accent-purple);
+}
+
+@keyframes feed-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
+}
+
+/* LIVE pill next to burrow names announced via the real gossip API */
+.live-pill {
+  display: inline-block;
+  margin-left: 0.3rem;
+  padding: 0.05rem 0.45rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  border-radius: 999px;
+  border: 1px solid var(--accent-green);
+  color: var(--accent-green);
+  background: rgba(0, 255, 102, 0.06);
+  box-shadow: 0 0 8px var(--accent-green-glow);
+  vertical-align: middle;
+  animation: feed-pulse 2.2s ease-in-out infinite;
+}
+
+.burrow-lastseen {
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+/* Flash rows whose descriptor changed on a realtime gossip update */
+@keyframes row-gossip-flash {
+  0% {
+    box-shadow: 0 0 0 1px var(--accent-green), 0 0 24px var(--accent-green-glow);
+    background: rgba(0, 255, 102, 0.10);
+  }
+  100% {
+    box-shadow: none;
+    background: transparent;
+  }
+}
+
+.burrow-row.row-updated {
+  animation: row-gossip-flash 1.4s ease-out forwards;
+}
+
+/* Doubled class beats component color rules without !important */
+.text-glow-red.text-glow-red {
+  color: oklch(65% 0.25 25);
+  text-shadow: 0 0 10px rgba(255, 60, 60, 0.5);
+}
+
+/* Looking Glass source badges in the descriptor inspector */
+.glass-badge.glass-official {
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+  background: rgba(0, 255, 102, 0.06);
+}
+
+.glass-badge.glass-community {
+  border-color: var(--accent-purple);
+  color: var(--accent-purple);
+  background: rgba(193, 73, 224, 0.08);
+}
+
+/* ==========================================================================
+   13. Global Focus-Visible System (unlayered — beats the @layer reset's
+   outline:none; :where() keeps specificity at zero so components can override)
+   ========================================================================== */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.cta-nav:focus-visible,
+.btn-primary:focus-visible {
+  outline-color: var(--accent-green);
+}
+
+/* External Mirrorward link (replaces the old inline style on index.html) */
+.glow-link-purple {
+  font-weight: 600;
+  border-bottom: 1px dashed var(--accent-purple);
+  padding-bottom: 2px;
+}
+
+.glow-link-purple:hover {
+  color: var(--accent-purple);
+  text-shadow: 0 0 8px var(--accent-purple-glow);
+}
+
+#main-nav a.glow-link-purple::after {
+  display: none;
+}
+
+/* ==========================================================================
+   14. Extracted Component Chrome (was inline styles in index.html / main.js)
+   ========================================================================== */
+/* Wishing Well panel headers & form card */
+.wishes-panel {
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.wish-form-card {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  text-align: left;
+}
+
+.wishes-panel .panel-subtitle {
+  text-align: left;
+  margin-bottom: 1.5rem;
+  color: var(--accent-green);
+}
+
+.wish-form-card .panel-subtitle {
+  margin-bottom: 1rem;
+  color: var(--accent-purple);
+}
+
+.wish-form-intro {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-bottom: 1.5rem;
+}
+
+/* Directory empty state (rendered by renderDirectory in main.js) */
+.directory-empty-state {
+  padding: 3rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+/* Inspect button: compact sizing (was inline in the row template) plus an
+   enlarged invisible hit area for touch/keyboard users — rows must NOT be
+   buttons themselves because SSE rerenders them */
+.inspect-btn {
+  position: relative;
+  padding: 0.4rem 1rem;
+  min-height: 40px;
+  font-size: 0.8rem;
+}
+
+.inspect-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+/* Terminal text utilities on the always-dark CRT surface: pin dark-theme
+   accent values so the light theme can't dim them into the phosphor */
+.terminal-window .text-purple {
+  color: #d946ef;
+}
+
+.terminal-window .text-green {
+  color: #00ff66;
+}
+
+/* ==========================================================================
+   15. Hero Page-Load Orchestration (the one entrance moment)
+   ========================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes hero-in {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes portal-in {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes header-in {
+    from { transform: translateY(-100%); }
+    to { transform: none; }
+  }
+
+  #main-header {
+    animation: header-in 0.5s ease-out both;
+  }
+
+  /* hero badge keeps its pulse-glow alongside the entrance */
+  #hero .badge {
+    animation:
+      hero-in 0.6s var(--ease-out-expo) both 0.10s,
+      pulse-glow 2s infinite ease-in-out;
+  }
+
+  .hero-title {
+    animation: hero-in 0.7s var(--ease-out-expo) both 0.22s;
+  }
+
+  .hero-subtitle {
+    animation: hero-in 0.7s var(--ease-out-expo) both 0.34s;
+  }
+
+  .hero-actions {
+    animation: hero-in 0.7s var(--ease-out-expo) both 0.46s;
+  }
+
+  .portal-container {
+    animation: portal-in 1.0s var(--ease-out-expo) both 0.30s;
+  }
+}
+
+/* ==========================================================================
+   16. Unified Hover/Press Grammar (lift + glow, settle on press)
+   ========================================================================== */
+.btn,
+.cta-nav,
+.card-btn,
+.inspect-btn,
+.wish-vote-btn,
+.filter-btn,
+.tab-btn {
+  transition:
+    transform var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease;
+}
+
+:where(.btn, .cta-nav, .card-btn, .inspect-btn):hover {
+  transform: translateY(-2px);
+}
+
+:where(.btn, .cta-nav, .card-btn, .inspect-btn, .wish-vote-btn, .filter-btn, .tab-btn):active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Cards lift on hover… */
+.glassmorphic:hover {
+  transform: translateY(-3px);
+}
+
+/* …except rows/panels that rerender under SSE, hold the terminal, or frame
+   other interactive chrome — those stay planted */
+.burrow-row:hover,
+.terminal-window:hover,
+.stats-panel:hover,
+.modal-content:hover,
+.directory-controls:hover {
+  transform: none;
+}
+
+/* Gossip-wire tick instead of a lift (SSE rerenders rows mid-hover) */
+.burrow-row:hover {
+  background: var(--bg-card-hover);
+  box-shadow: inset 2px 0 0 var(--accent-green);
+}
+
+/* ==========================================================================
+   17. Scroll Reveal — JS IntersectionObserver Fallback
+   (html.no-scroll-timeline is set by main.js ONLY when scroll-driven
+   animations are unsupported AND motion is allowed, so no-JS users and
+   reduced-motion users always see content) 
+   ========================================================================== */
+html.no-scroll-timeline .scroll-animate {
+  opacity: 0;
+  translate: 0 32px;
+  transition: opacity 0.6s ease, translate 0.6s var(--ease-out-expo);
+}
+
+html.no-scroll-timeline .scroll-animate.revealed {
+  opacity: 1;
+  translate: 0;
+}
+
+/* ==========================================================================
+   18. Responsive Hardening — terminal containment & chrome, legacy door
+   previews, get-started cards, utilities (implementer 3)
+   ========================================================================== */
+
+/* Color utilities (unlayered so they also color component text; the
+   .terminal-window pins above still win with their higher specificity) */
+.text-purple { color: var(--accent-purple); }
+.text-cyan { color: var(--accent-cyan); }
+.text-green { color: var(--accent-green); }
+
+.btn-block {
+  width: 100%;
+  display: block;
+}
+
+/* --- Live Terminal (#console) — intentional always-dark CRT surface.
+   Fixed phosphor colors in BOTH themes so light-theme tokens can never
+   render terminal text dark-on-dark. Ported from the orphaned
+   .terminal-container recipe onto the live selectors. --- */
+#main-terminal.terminal-window {
+  --terminal-fg: oklch(90% 0.02 145);
+  --terminal-fg-muted: oklch(72% 0.02 220);
+  display: flex;
+  flex-direction: column;
+  height: clamp(360px, 60vh, 480px);
+  background: #05070c;
+  border: 1px solid rgba(0, 255, 102, 0.15);
+  box-shadow:
+    0 15px 40px rgba(0, 0, 0, 0.6),
+    0 0 30px rgba(0, 255, 102, 0.05);
+  color: var(--terminal-fg);
+}
+
+#main-terminal.terminal-window:focus-within {
+  border-color: rgba(0, 255, 102, 0.4);
+  box-shadow:
+    0 15px 40px rgba(0, 0, 0, 0.6),
+    0 0 40px rgba(0, 255, 102, 0.1);
+}
+
+/* Internal scroll container — output.scrollTop = output.scrollHeight in
+   main.js needs this flex/min-height/overflow trio to actually scroll */
+#terminal-output-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 1rem clamp(0.75rem, 3vw, 1.5rem);
+  color: var(--terminal-fg-muted);
+}
+
+/* Prompt row pinned under the scrolling log */
+.terminal-input-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem clamp(0.75rem, 3vw, 1.5rem);
+  border-top: 1px solid rgba(255, 255, 255, 0.06); /* always-dark surface */
+  background: #04060a;
+}
+
+.terminal-input-line .terminal-prompt {
+  margin-right: 0; /* the row gap spaces it */
+  min-width: 0;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Terminal window chrome (dots, title, status) */
+.term-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.term-dot.red { background: #ff5f56; }
+.term-dot.yellow { background: #ffbd2e; }
+.term-dot.green { background: #27c93f; }
+
+.term-title {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: #8b95a7; /* always-dark chrome */
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.term-status {
+  margin-left: auto;
+  font-size: 0.7rem;
+  color: #00ff66;
+  text-shadow: 0 0 5px rgba(0, 255, 102, 0.35);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Pin the terminal text utilities to phosphor values in both themes.
+   Order matters: the .hl-name base pin comes FIRST so the color-class pins
+   below (same 0,2,0 specificity) win the tie for tinted chat names. */
+.terminal-window .hl-name { color: #38bdf8; }
+.terminal-window .terminal-prompt {
+  color: #00ff66;
+  text-shadow: 0 0 5px rgba(0, 255, 102, 0.35);
+}
+.terminal-window .text-white { color: #f2f6f3; }
+.terminal-window .text-muted { color: #8b95a7; }
+.terminal-window .text-glow-green {
+  color: #00ff66;
+  text-shadow: 0 0 8px rgba(0, 255, 102, 0.35);
+}
+.terminal-window .glow-link-green { color: #00ff66; }
+/* Re-pin after .hl-name (section 14 declares these earlier in the file) */
+.terminal-window .text-purple { color: #d946ef; }
+.terminal-window .text-green { color: #00ff66; }
+
+/* --- Legacy Doors previews — always-dark CRT cards in both themes --- */
+.panel-content > * {
+  min-width: 0; /* grid children may shrink; wide art scrolls inside cards */
+}
+
+.panel-terminal-preview {
+  background: #06090e;
+  border: 1px solid rgba(255, 255, 255, 0.1); /* always-dark card border */
+  border-radius: 8px;
+  overflow: hidden;
+  padding: 1.25rem;
+  color: #d7e0d9;
+}
+
+.terminal-ansi-art {
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: clamp(0.55rem, 1.8vw, 0.8rem);
+  line-height: 1.25;
+  color: #00ff66;
+  text-shadow: 0 0 6px rgba(0, 255, 102, 0.25);
+}
+
+.terminal-raw {
+  white-space: pre;
+  overflow-x: auto;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #d7e0d9;
+}
+
+/* Hotline mock window (adapted from the orphaned .hotline-mock-ui family) */
+.hotline-mock-window {
+  background: #06090e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.hotline-header {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  background: #0e131f;
+}
+
+.hl-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.hl-dot.red { background: #ff5f56; }
+.hl-dot.yellow { background: #ffbd2e; }
+.hl-dot.green { background: #27c93f; }
+
+.hl-title {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: #8b95a7;
+  margin-left: 0.35rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hotline-body {
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  color: #aeb7c6;
+}
+
+.hl-line {
+  display: flex;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.hl-time {
+  color: #5b6474;
+  flex-shrink: 0;
+}
+
+.hl-line .hl-user {
+  padding: 0;
+  color: #38bdf8;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Panel info bullets + subtitles */
+.panel-bullets {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.panel-bullets li {
+  position: relative;
+  padding-left: 1.4rem;
+}
+
+.panel-bullets li::before {
+  content: '▸';
+  position: absolute;
+  left: 0;
+  color: var(--accent-green);
+}
+
+.panel-subtitle {
+  color: var(--text-muted);
+}
+
+/* Radio mock player row (was an inline margin in index.html) */
+.radio-mock-player .radio-controls {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.radio-controls .radio-meta {
+  margin-left: auto;
+}
+
+/* --- Get Started cards --- */
+.get-started-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: clamp(1.25rem, 3vw, 2rem);
+}
+
+.get-started-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  min-width: 0;
+}
+
+.card-icon {
+  font-size: 2rem;
+}
+
+.card-desc {
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.sub-heading {
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-top: 0.5rem;
+}
+
+/* Always-dark code surface in both themes */
+.install-block {
+  background: #06090e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 0.85rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  overflow-x: auto;
+  color: #d7e0d9;
+}
+
+/* Each span is one code line; white-space: pre keeps commands unwrapped so
+   wide lines scroll inside the block instead of blowing the page open */
+.install-block span {
+  display: block;
+  white-space: pre;
+}
+
+.install-block .comment { color: #6b7689; }
+.install-block .comment:not(:first-child) { margin-top: 0.6rem; }
+.install-block .command { color: #00ff66; }
+.install-block .config-line { color: #d7e0d9; }
+
+.clients-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.clients-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
+.card-btn {
+  padding: 0.6rem 1.2rem;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.get-started-card > .card-btn {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+/* ==========================================================================
+   19. GLOBAL REDUCED-MOTION KILL SWITCH
+   Unlayered and last on purpose: neutralizes crt-flicker, pulse-glow,
+   feed-pulse, live-pill, float-mirror, shadow-scale, blinker, bounce-bar,
+   marquee, the nav stagger, hero entrance, and smooth scrolling in one block.
+   Near-zero durations (not `animation: none`) so animationend still fires
+   and JS class-removal handlers (.row-updated) keep working.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

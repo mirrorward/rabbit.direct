@@ -4,14 +4,20 @@
 // Looking Glass Directory rendering, Wishing Well requests, and CLI Terminal connection loop.
 // ==========================================================================
 
+// Live reduced-motion preference — always read .matches at call time
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 document.addEventListener('DOMContentLoaded', () => {
   initThemeSwitcher();
   initMobileMenu();
+  initHeaderScroll();
+  initScrollSpy();
   initMatrixRain();
   initPortal();
   initLegacyTabs();
   initTerminal();      // Must initialize terminal before Looking Glass so terminalConnectTo is available
   initLookingGlass();
+  initDirectoryFeed(); // Live Looking Glass API + SSE realtime updates
   initWishingWell();
   initRadioPlayer();
   initScrollFallback();
@@ -164,6 +170,80 @@ const BURROWS_DATA = [
   }
 ];
 
+/* ----------------------------------------------------
+   Live Directory State
+   Starts with the showcase burrows above for instant paint,
+   then is replaced by the Looking Glass API feed (/api/burrows
+   + /api/events SSE) as soon as it connects.
+   ---------------------------------------------------- */
+const LIVE_STATE = {
+  burrows: BURROWS_DATA,
+  glasses: [],             // Looking Glass instances publishing to this directory
+  feed: 'connecting',      // connecting | live | reconnecting | showcase
+  durable: true,
+  serverNow: Date.now(),
+  syncedAt: Date.now()
+};
+let refreshDirectory = () => {};
+
+/* Burrow descriptors arrive from the open announce API — escape anything
+   interpolated into innerHTML. */
+function esc(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function normalizeApiBurrow(b) {
+  return {
+    ...b,
+    identity: b.identity && !String(b.identity).startsWith('Ed25519')
+      ? 'Ed25519: ' + b.identity
+      : b.identity
+  };
+}
+
+function relativeGossipTime(burrow) {
+  if (!burrow.live || !burrow.lastSeen) return null;
+  const drift = Date.now() - LIVE_STATE.syncedAt;
+  const secs = Math.max(0, Math.round((LIVE_STATE.serverNow - burrow.lastSeen + drift) / 1000));
+  if (secs < 90) return `${secs}s ago`;
+  const mins = Math.round(secs / 60);
+  if (mins < 90) return `${mins}m ago`;
+  return `${Math.round(mins / 60)}h ago`;
+}
+
+/* Canonical JSON — must match the directory server & announcer exactly. */
+function canonicalJson(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value).sort();
+    return '{' + keys.map(k => JSON.stringify(k) + ':' + canonicalJson(value[k])).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+
+/* Real Ed25519 verification of a live burrow descriptor via WebCrypto.
+   Returns true/false, or null when the browser lacks Ed25519 support. */
+async function verifyEd25519Descriptor(burrow) {
+  try {
+    const hexToBytes = hex => new Uint8Array(hex.match(/.{2}/g).map(h => parseInt(h, 16)));
+    const key = await crypto.subtle.importKey(
+      'raw', hexToBytes(burrow.publicKey), { name: 'Ed25519' }, false, ['verify']
+    );
+    return await crypto.subtle.verify(
+      'Ed25519', key,
+      hexToBytes(burrow.signature),
+      new TextEncoder().encode(canonicalJson(burrow.descriptor))
+    );
+  } catch {
+    return null;
+  }
+}
+
 /* Default Wishes Data for the Wishing Well */
 const DEFAULT_WISHES = [
   {
@@ -210,21 +290,173 @@ const DEFAULT_WISHES = [
 function initMobileMenu() {
   const menuToggle = document.getElementById('menu-toggle');
   const mainNav = document.getElementById('main-nav');
+  if (!menuToggle || !mainNav) return;
 
-  if (menuToggle && mainNav) {
-    menuToggle.addEventListener('click', () => {
-      menuToggle.classList.toggle('active');
-      mainNav.classList.toggle('active');
-    });
+  const isOpen = () => mainNav.classList.contains('active');
 
-    // Close menu when clicking a link
-    mainNav.querySelectorAll('a').forEach(link => {
-      link.addEventListener('click', () => {
-        menuToggle.classList.remove('active');
-        mainNav.classList.remove('active');
-      });
-    });
+  function open() {
+    menuToggle.classList.add('active');
+    mainNav.classList.add('active');
+    menuToggle.setAttribute('aria-expanded', 'true');
+    document.documentElement.classList.add('nav-locked');
+    const firstLink = mainNav.querySelector('a');
+    if (firstLink) firstLink.focus();
   }
+
+  function close(returnFocus = false) {
+    menuToggle.classList.remove('active');
+    mainNav.classList.remove('active');
+    menuToggle.setAttribute('aria-expanded', 'false');
+    document.documentElement.classList.remove('nav-locked');
+    if (returnFocus) menuToggle.focus();
+  }
+
+  menuToggle.addEventListener('click', () => {
+    if (isOpen()) {
+      close();
+    } else {
+      open();
+    }
+  });
+
+  // Close menu when clicking a link
+  mainNav.querySelectorAll('a').forEach(link => {
+    link.addEventListener('click', () => close());
+  });
+
+  // Escape closes the overlay and returns focus to the toggle
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isOpen()) {
+      close(true);
+    }
+  });
+
+  // Focus trap: Tab cycles between the toggle button and the overlay links
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || !isOpen()) return;
+    const cycle = [menuToggle, ...mainNav.querySelectorAll('a')];
+    const first = cycle[0];
+    const last = cycle[cycle.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+
+  // Never strand an open overlay when resizing up to the desktop layout
+  matchMedia('(min-width: 1280px)').addEventListener('change', (e) => {
+    if (e.matches) close();
+  });
+}
+
+/* ----------------------------------------------------
+   1b. Header Scroll Compression
+   ---------------------------------------------------- */
+function initHeaderScroll() {
+  const header = document.getElementById('main-header');
+  if (!header) return;
+
+  let ticking = false;
+  const update = () => {
+    header.classList.toggle('scrolled', window.scrollY > 24);
+    ticking = false;
+  };
+
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(update);
+    }
+  }, { passive: true });
+
+  update();
+}
+
+/* ----------------------------------------------------
+   1c. Scroll Spy — active nav link, sliding indicator,
+       and live host-badge path readout
+   ---------------------------------------------------- */
+function initScrollSpy() {
+  const nav = document.getElementById('main-nav');
+  const indicator = document.getElementById('nav-indicator');
+  const badgePath = document.getElementById('host-badge-path');
+  if (!nav) return;
+
+  // Section id -> host-badge pseudo-path shown while that section is active
+  const SECTION_PATHS = {
+    'about': '~/vision',
+    'ecosystem': '~/ecosystem',
+    'directory': '~/looking-glass',
+    'legacy': '~/legacy-doors',
+    'wishing-well': '~/wishing-well',
+    'get-started': '~/get-started',
+    'console': '~/console'
+  };
+
+  const sections = Object.keys(SECTION_PATHS)
+    .map(id => document.getElementById(id))
+    .filter(Boolean)
+    .sort((a, b) => a.offsetTop - b.offsetTop);
+  if (!sections.length) return;
+
+  const headerH = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-h'), 10) || 68;
+  let activeId = null;
+
+  const activeLink = () => activeId ? nav.querySelector(`a[href="#${activeId}"]`) : null;
+
+  function positionIndicator(link) {
+    if (!indicator) return;
+    if (!link) {
+      indicator.style.width = '0px';
+      return;
+    }
+    // offsetLeft/offsetWidth are measured against the positioned nav ul
+    indicator.style.width = link.offsetWidth + 'px';
+    indicator.style.transform = `translateX(${link.offsetLeft}px)`;
+  }
+
+  function setActive(id) {
+    if (id === activeId) return;
+    activeId = id;
+    nav.querySelectorAll('a').forEach(a => a.classList.remove('nav-active'));
+    const link = activeLink();
+    if (link) link.classList.add('nav-active');
+    positionIndicator(link);
+    if (badgePath) badgePath.textContent = ':' + (id ? SECTION_PATHS[id] : '~/');
+  }
+
+  // The last section whose top has scrolled past the header wins; above the
+  // hero no section is active and the badge path resets to :~/
+  function refresh() {
+    let current = null;
+    for (const section of sections) {
+      if (section.getBoundingClientRect().top <= headerH + 8) {
+        current = section.id;
+      }
+    }
+    setActive(current);
+  }
+
+  const observer = new IntersectionObserver(refresh, {
+    rootMargin: `-${headerH + 8}px 0px -55% 0px`,
+    threshold: 0
+  });
+  sections.forEach(section => observer.observe(section));
+
+  // Keep the indicator glued to the active link across layout shifts
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => positionIndicator(activeLink()), 100);
+  });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => positionIndicator(activeLink()));
+  }
+
+  refresh();
 }
 
 /* ----------------------------------------------------
@@ -235,27 +467,33 @@ function initMatrixRain() {
   if (!canvas) return;
 
   const ctx = canvas.getContext('2d');
-  
-  // Set canvas size
-  function resizeCanvas() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-  }
-  resizeCanvas();
-  window.addEventListener('resize', resizeCanvas);
 
   // Characters mix (Matrix code + Alice symbols)
   const charString = "010101ABCDEFGHIJKLMNOPQRSTUVWXYZ♣♦♥♠★☉☿♀♁♂♃♄♅♆♇🪞🐇🕰️🗝️☕🃏";
   const chars = charString.split('');
-  
-  const fontSize = 14;
-  let columns = Math.floor(canvas.width / fontSize);
-  let drops = Array(columns).fill(1);
 
-  // Re-calculate columns on resize
-  window.addEventListener('resize', () => {
+  const fontSize = 14;
+  let columns = 0;
+  let drops = [];
+
+  // Set canvas size AND recompute rain columns together (single resize path)
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
     columns = Math.floor(canvas.width / fontSize);
     drops = Array(columns).fill(1);
+  }
+  resizeCanvas();
+
+  // Merged, debounced resize handler (was two separate listeners)
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      resizeCanvas();
+      // Static-frame mode never loops, so repaint its single frame post-resize
+      if (REDUCED_MOTION.matches) draw();
+    }, 150);
   });
 
   // Color mode (matrix green or wonderland purple/cyan)
@@ -320,7 +558,60 @@ function initMatrixRain() {
     }
   }
 
-  setInterval(draw, 33);
+  // requestAnimationFrame loop throttled to ~30fps (replaces setInterval)
+  let rafId = null;
+  let running = false;
+  let last = 0;
+
+  function loop(ts) {
+    if (running) rafId = requestAnimationFrame(loop);
+    if (ts - last < 33) return;
+    last = ts;
+    draw();
+  }
+
+  function startLoop() {
+    if (running) return;
+    running = true;
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function stopLoop() {
+    running = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+
+  // Rain opacity for the active rain theme (mirrors setMatrixTheme's values)
+  function themeOpacity() {
+    if (rainTheme === 'green') return '0.35';
+    if (rainTheme === 'purple') return '0.25';
+    return '0.15';
+  }
+
+  // Reduced motion: no loop — exactly one static frame at whisper opacity
+  function applyMotionPreference() {
+    if (REDUCED_MOTION.matches) {
+      stopLoop();
+      draw();
+      canvas.style.opacity = '0.06';
+    } else {
+      canvas.style.opacity = themeOpacity();
+      if (!document.hidden) startLoop();
+    }
+  }
+  REDUCED_MOTION.addEventListener('change', applyMotionPreference);
+
+  // Pause the rain entirely while the tab is hidden
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopLoop();
+    } else if (!REDUCED_MOTION.matches) {
+      startLoop();
+    }
+  });
+
+  applyMotionPreference();
 
   window.setMatrixTheme = function(themeName) {
     rainTheme = themeName;
@@ -367,22 +658,40 @@ function initPortal() {
    4. Tab Switcher Logic (Legacy Doors)
    ---------------------------------------------------- */
 function initLegacyTabs() {
-  const tabBtns = document.querySelectorAll('.tab-btn');
+  const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
   const tabPanels = document.querySelectorAll('.tab-panel');
 
-  tabBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      tabBtns.forEach(b => {
-        b.classList.remove('active');
-        b.setAttribute('aria-selected', 'false');
-      });
-      tabPanels.forEach(p => p.classList.remove('active'));
+  function activateTab(btn) {
+    tabBtns.forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-selected', 'false');
+      b.setAttribute('tabindex', '-1'); // roving tabindex
+    });
+    tabPanels.forEach(p => p.classList.remove('active'));
 
-      btn.classList.add('active');
-      btn.setAttribute('aria-selected', 'true');
-      const panelId = btn.getAttribute('aria-controls');
-      const targetPanel = document.getElementById(panelId);
-      if (targetPanel) targetPanel.classList.add('active');
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
+    btn.setAttribute('tabindex', '0');
+    const panelId = btn.getAttribute('aria-controls');
+    const targetPanel = document.getElementById(panelId);
+    if (targetPanel) targetPanel.classList.add('active');
+  }
+
+  tabBtns.forEach(btn => {
+    btn.setAttribute('tabindex', btn.classList.contains('active') ? '0' : '-1');
+    btn.addEventListener('click', () => activateTab(btn));
+
+    // Arrow-key navigation between tabs (selection follows focus)
+    btn.addEventListener('keydown', (e) => {
+      let idx = tabBtns.indexOf(btn);
+      if (e.key === 'ArrowLeft') idx = (idx - 1 + tabBtns.length) % tabBtns.length;
+      else if (e.key === 'ArrowRight') idx = (idx + 1) % tabBtns.length;
+      else if (e.key === 'Home') idx = 0;
+      else if (e.key === 'End') idx = tabBtns.length - 1;
+      else return;
+      e.preventDefault();
+      tabBtns[idx].focus();
+      activateTab(tabBtns[idx]);
     });
   });
 }
@@ -409,6 +718,9 @@ function initLookingGlass() {
 
   let currentFilter = 'all';
   let searchQuery = '';
+  // Fingerprints of the last render, used to flash rows that changed
+  // when a realtime gossip update arrives.
+  let lastRowPrints = new Map();
 
   // Render initial list
   renderDirectory();
@@ -432,6 +744,16 @@ function initLookingGlass() {
   if (modalClose) {
     modalClose.addEventListener('click', closeModal);
   }
+
+  // Native close paths (Escape, closedby="any" light dismiss) bypass
+  // closeModal(), so restore body scroll + fallback class on the event —
+  // otherwise the page stays frozen behind an already-closed dialog
+  if (modal) {
+    modal.addEventListener('close', () => {
+      document.body.style.overflow = '';
+      modal.classList.remove('active');
+    });
+  }
   
   // Close modal clicking outside content (fallback for browsers without closedby="any" support)
   if (!('closedBy' in HTMLDialogElement.prototype) && modal) {
@@ -452,14 +774,18 @@ function initLookingGlass() {
   if (tabInfo && tabJson && panelInfo && panelJson) {
     tabInfo.addEventListener('click', () => {
       tabInfo.classList.add('active');
+      tabInfo.setAttribute('aria-selected', 'true');
       tabJson.classList.remove('active');
+      tabJson.setAttribute('aria-selected', 'false');
       panelInfo.classList.add('active');
       panelJson.classList.remove('active');
     });
 
     tabJson.addEventListener('click', () => {
       tabJson.classList.add('active');
+      tabJson.setAttribute('aria-selected', 'true');
       tabInfo.classList.remove('active');
+      tabInfo.setAttribute('aria-selected', 'false');
       panelJson.classList.add('active');
       panelInfo.classList.remove('active');
     });
@@ -467,8 +793,8 @@ function initLookingGlass() {
 
   function renderDirectory() {
     listContainer.innerHTML = '';
-    
-    const filtered = BURROWS_DATA.filter(burrow => {
+
+    const filtered = LIVE_STATE.burrows.filter(burrow => {
       const matchesSearch = 
         burrow.name.toLowerCase().includes(searchQuery) ||
         burrow.sysop.toLowerCase().includes(searchQuery) ||
@@ -481,6 +807,7 @@ function initLookingGlass() {
 
       if (currentFilter === 'all') return true;
       if (currentFilter === 'chat') return burrow.listeners.includes('quic') || burrow.listeners.includes('ws');
+      // showcase: neo@zion always surfaces under Warren Swarms for the demo narrative
       if (currentFilter === 'files') return burrow.listeners.includes('tunnels') || burrow.name === 'neo@zion';
       if (currentFilter === 'radio') return burrow.listeners.includes('radio');
       if (currentFilter === 'bbs') return burrow.listeners.includes('telnet');
@@ -500,47 +827,76 @@ function initLookingGlass() {
 
     if (filtered.length === 0) {
       listContainer.innerHTML = `
-        <div class="glassmorphic" style="padding: 3rem; text-align: center; color: var(--text-muted); font-family: var(--font-mono);">
+        <div class="glassmorphic directory-empty-state">
           ⚠️ NO ACTIVE BURROWS FOUND GOSSIPING IN COORD CELL
         </div>
       `;
       return;
     }
 
+    const nextRowPrints = new Map();
+
     filtered.forEach(burrow => {
       const row = document.createElement('div');
       row.className = 'burrow-row glassmorphic hover-glow-' + (burrow.status === 'online' ? 'green' : 'purple');
-      
+
       const sparkPath = generateSparklinePath(burrow.sparkline);
       const sparkColor = burrow.status === 'online' ? 'var(--accent-green)' : 'oklch(50% 0.1 20)';
 
       let serviceBadges = '';
       burrow.listeners.forEach(lis => {
         const isCore = ["quic", "ws", "tunnels"].includes(lis);
-        serviceBadges += `<span class="srv-badge ${isCore ? 'active-srv' : ''}">${lis.toUpperCase()}</span>`;
+        serviceBadges += `<span class="srv-badge ${isCore ? 'active-srv' : ''}">${esc(String(lis).toUpperCase())}</span>`;
       });
+
+      const livePill = burrow.live ? '<span class="live-pill code-font">LIVE</span>' : '';
+      const gossipTime = relativeGossipTime(burrow);
+      const gossipLabel = gossipTime
+        ? `<span class="burrow-lastseen code-font" data-name="${esc(burrow.name)}">📡 last report ${gossipTime}</span>`
+        : '';
 
       row.innerHTML = `
         <div class="burrow-indicator-wrapper">
-          <span class="burrow-indicator ${burrow.status}"></span>
+          <span class="burrow-indicator ${burrow.status === 'online' ? 'online' : 'offline'}"></span>
         </div>
         <div class="burrow-info-col">
-          <span class="burrow-name">${burrow.name} <span style="font-size: 0.75rem; font-weight: normal; color: var(--text-muted);">by ${burrow.sysop}</span></span>
-          <span class="burrow-desc">${burrow.description}</span>
+          <span class="burrow-name">${esc(burrow.name)} ${livePill} <span class="burrow-sysop">by ${esc(burrow.sysop)}</span></span>
+          <span class="burrow-desc">${esc(burrow.description)}</span>
         </div>
         <div class="badges-container">
           ${serviceBadges}
         </div>
         <div class="sparkline-container">
-          <span class="sparkline-label">7D UPTIME: ${burrow.uptime}</span>
-          <svg class="sparkline-svg" viewBox="0 0 100 20" style="width: 80px; height: 20px;">
+          <span class="sparkline-label">7D UPTIME: ${esc(burrow.uptime)}</span>
+          <svg class="sparkline-svg" viewBox="0 0 100 20">
             <path d="${sparkPath}" stroke="${sparkColor}" fill="none" stroke-width="1.5"></path>
           </svg>
+          ${gossipLabel}
         </div>
         <div>
-          <button class="btn btn-secondary inspect-btn" style="padding: 0.4rem 1rem; font-size: 0.8rem;" data-name="${burrow.name}">Inspect</button>
+          <button class="btn btn-secondary inspect-btn" data-name="${esc(burrow.name)}">Inspect</button>
         </div>
       `;
+
+      // New rows (absent from the previous render) get the self-drawing
+      // sparkline; unchanged rows keep their stroke fully drawn (no churn)
+      if (!lastRowPrints.has(burrow.name)) {
+        row.classList.add('row-new');
+      }
+
+      // Flash rows whose descriptor state changed since the previous render.
+      // Match on animationName: the sparkline draw also bubbles animationend
+      // up to the row and must not consume the flash-removal handler.
+      const print = JSON.stringify([burrow.status, burrow.lastSeen, burrow.description, burrow.listeners, burrow.uptime]);
+      nextRowPrints.set(burrow.name, print);
+      if (lastRowPrints.size && lastRowPrints.get(burrow.name) !== print) {
+        row.classList.add('row-updated');
+        row.addEventListener('animationend', function onFlashEnd(e) {
+          if (e.animationName !== 'row-gossip-flash') return;
+          row.classList.remove('row-updated');
+          row.removeEventListener('animationend', onFlashEnd);
+        });
+      }
 
       row.addEventListener('click', (e) => {
         if (!e.target.classList.contains('inspect-btn')) {
@@ -554,7 +910,12 @@ function initLookingGlass() {
 
       listContainer.appendChild(row);
     });
+
+    lastRowPrints = nextRowPrints;
   }
+
+  // Let the live feed re-render on gossip updates
+  refreshDirectory = renderDirectory;
 
   function generateSparklinePath(data) {
     const xStep = 100 / 6;
@@ -589,36 +950,90 @@ function initLookingGlass() {
       badgesBox.appendChild(badge);
     });
 
-    const rawJsonPayload = {
-      descriptor: {
-        name: burrow.name,
-        timestamp: Date.now(),
-        identity_key: burrow.identity.replace("Ed25519: ", ""),
-        endpoints: {
-          quic: burrow.quicUri,
-          websocket: burrow.wsUri
-        },
-        services: burrow.listeners,
-        sysop: burrow.sysop,
-        uptime_ratio_7d: parseFloat(burrow.uptime),
-        verifiable_signature: "blake3-ed25519-sig: " + Math.random().toString(16).substring(2, 10) + "..."
+    // Which Looking Glass instances reported this burrow
+    const sourcesBox = document.getElementById('info-sources-badges');
+    if (sourcesBox) {
+      sourcesBox.innerHTML = '';
+      if (burrow.live && burrow.sources?.length) {
+        burrow.sources.forEach(src => {
+          const badge = document.createElement('span');
+          badge.className = 'srv-badge glass-badge ' + (src.official ? 'glass-official' : 'glass-community');
+          badge.textContent = `${src.glass} · ${src.official ? 'OFFICIAL' : 'COMMUNITY'}`;
+          sourcesBox.appendChild(badge);
+        });
+      } else {
+        const badge = document.createElement('span');
+        badge.className = 'srv-badge';
+        badge.textContent = 'SHOWCASE SEED — not yet reported by a Looking Glass';
+        sourcesBox.appendChild(badge);
       }
-    };
+    }
+
+    // Live burrows expose the exact signed envelope they announced with;
+    // seed burrows show a representative mock descriptor.
+    const rawJsonPayload = burrow.live && burrow.descriptor
+      ? {
+          descriptor: burrow.descriptor,
+          publicKey: burrow.publicKey,
+          signature: burrow.signature,
+          directory_observations: {
+            first_seen: burrow.firstSeen,
+            last_report: burrow.lastSeen,
+            report_count: burrow.reportCount,
+            status: burrow.status,
+            reported_by: (burrow.sources || []).map(s => ({
+              glass: s.glass,
+              official: s.official,
+              status: s.status,
+              at: s.t
+            }))
+          }
+        }
+      : {
+          descriptor: {
+            name: burrow.name,
+            timestamp: Date.now(),
+            identity_key: burrow.identity.replace("Ed25519: ", ""),
+            endpoints: {
+              quic: burrow.quicUri,
+              websocket: burrow.wsUri
+            },
+            services: burrow.listeners,
+            sysop: burrow.sysop,
+            uptime_ratio_7d: parseFloat(burrow.uptime),
+            verifiable_signature: "blake3-ed25519-sig: " + Math.random().toString(16).substring(2, 10) + "..."
+          },
+          seed_entry: true
+        };
     document.getElementById('descriptor-json-raw').textContent = JSON.stringify(rawJsonPayload, null, 2);
 
-    verifyBtn.onclick = () => {
+    verifyBtn.onclick = async () => {
       verifyBtn.disabled = true;
-      verifyBtn.textContent = 'Verifying Blake3 Hash...';
-      
+      verifyBtn.textContent = 'Verifying Ed25519 Signature...';
+
       const modalContent = modal.querySelector('.modal-content');
       modalContent.classList.add('verify-flash');
 
+      // Live descriptors get REAL WebCrypto Ed25519 verification of the
+      // announced envelope; seeds keep the scripted showcase animation.
+      const isReal = burrow.live && burrow.descriptor && burrow.signature;
+      const result = isReal ? await verifyEd25519Descriptor(burrow) : true;
+
       setTimeout(() => {
-        verifyBtn.textContent = '✓ Signature Valid';
-        verifyBtn.className = 'btn btn-secondary text-glow-green';
         modalContent.classList.remove('verify-flash');
-        
-        printTerminalDirectLine(`\n[Looking Glass] Verified descriptor for '${burrow.name}'. Cryptographic signature: VALID.`);
+        if (result === true) {
+          verifyBtn.textContent = isReal ? '✓ Signature Valid (WebCrypto)' : '✓ Signature Valid';
+          verifyBtn.className = 'btn btn-secondary text-glow-green';
+          printTerminalDirectLine(`\n[Looking Glass] Verified descriptor for '${esc(burrow.name)}'. Cryptographic signature: VALID${isReal ? ' (Ed25519 via WebCrypto)' : ''}.`);
+        } else if (result === false) {
+          verifyBtn.textContent = '✗ SIGNATURE INVALID';
+          verifyBtn.className = 'btn btn-secondary text-glow-red';
+          printTerminalDirectLine(`\n[Looking Glass] ⚠ Descriptor for '${esc(burrow.name)}' FAILED Ed25519 verification!`, 'text-glow-red');
+        } else {
+          verifyBtn.textContent = '⚠ Ed25519 unsupported in this browser';
+          verifyBtn.className = 'btn btn-secondary';
+          verifyBtn.disabled = false;
+        }
       }, 700);
     };
 
@@ -627,7 +1042,7 @@ function initLookingGlass() {
       if (window.terminalConnectTo && burrow.status === 'online') {
         window.terminalConnectTo(burrow.name, burrow.wsUri);
       } else if (burrow.status !== 'online') {
-        printTerminalDirectLine(`\n❌ Error: Cannot connect to '${burrow.name}'. Host is offline.`, 'text-glow');
+        printTerminalDirectLine(`\n❌ Error: Cannot connect to '${esc(burrow.name)}'. Host is offline.`, 'text-glow');
         document.getElementById('console').scrollIntoView({ behavior: 'smooth' });
       }
     };
@@ -635,9 +1050,11 @@ function initLookingGlass() {
     if (typeof modal.showModal === 'function') {
       modal.showModal();
     } else {
-      modal.classList.add('active');
       modal.setAttribute('aria-hidden', 'false');
     }
+    // Belt and braces: .active is harmless beside the native [open] attribute
+    // and keeps the fallback overlay styling in sync in both paths
+    modal.classList.add('active');
     document.body.style.overflow = 'hidden';
   }
 
@@ -651,6 +1068,102 @@ function initLookingGlass() {
     }
     document.body.style.overflow = '';
   }
+}
+
+/* ----------------------------------------------------
+   5b. Looking Glass Live Feed (API + SSE realtime)
+   ---------------------------------------------------- */
+function initDirectoryFeed() {
+  const pill = document.getElementById('feed-status');
+  const pillText = document.getElementById('feed-status-text');
+  let lastLogT = 0;
+  let firstSnapshot = true;
+  let stream = null;
+
+  const FEED_LABELS = {
+    connecting: 'CONNECTING…',
+    live: 'LIVE GOSSIP FEED',
+    reconnecting: 'RECONNECTING…',
+    showcase: 'SHOWCASE MODE'
+  };
+
+  function setFeedStatus(mode) {
+    LIVE_STATE.feed = mode;
+    if (!pill || !pillText) return;
+    pill.className = `feed-status code-font feed-${mode}`;
+    pillText.textContent = FEED_LABELS[mode] + (mode === 'live' && !LIVE_STATE.durable ? ' · EPHEMERAL STORE' : '');
+  }
+
+  function applySnapshot(snap) {
+    LIVE_STATE.burrows = (snap.burrows || []).map(normalizeApiBurrow);
+    LIVE_STATE.glasses = snap.glasses || [];
+    LIVE_STATE.serverNow = snap.now || Date.now();
+    LIVE_STATE.syncedAt = Date.now();
+    LIVE_STATE.durable = snap.durable !== false;
+    refreshDirectory();
+
+    // Live Looking Glass counters (hero panel + directory panel)
+    const freshGlasses = LIVE_STATE.glasses.filter(g => g.fresh).length;
+    const total = LIVE_STATE.glasses.length;
+    const heroGlassStat = document.getElementById('stat-glasses');
+    if (heroGlassStat) heroGlassStat.textContent = `${total} ${total === 1 ? 'Index' : 'Indexes'}`;
+    const dirGlassStat = document.getElementById('directory-stat-glasses');
+    if (dirGlassStat) dirGlassStat.textContent = total === 0 ? 'Awaiting' : `${freshGlasses}/${total} Fresh`;
+
+    // Surface fresh gossip events in the terminal (skip backlog on first load)
+    const log = snap.log || [];
+    const fresh = log.filter(e => e.t > lastLogT).reverse();
+    if (!firstSnapshot) {
+      fresh.slice(-6).forEach(e => {
+        const tone = e.type === 'retire' ? 'text-muted'
+          : e.type === 'join' ? 'text-glow-green'
+          : 'text-glow-green';
+        printTerminalDirectLine(`\n[Looking Glass] ${esc(e.msg)}`, tone);
+      });
+    }
+    if (log.length) lastLogT = Math.max(lastLogT, ...log.map(e => e.t));
+    firstSnapshot = false;
+  }
+
+  function openStream() {
+    if (stream) stream.close();
+    stream = new EventSource('/api/events');
+    stream.addEventListener('directory', ev => {
+      setFeedStatus('live');
+      try { applySnapshot(JSON.parse(ev.data)); } catch { /* malformed frame — wait for next */ }
+    });
+    stream.onopen = () => setFeedStatus('live');
+    stream.onerror = () => {
+      // EventSource retries automatically (server sends retry: 3000)
+      if (LIVE_STATE.feed !== 'showcase') setFeedStatus('reconnecting');
+    };
+  }
+
+  async function bootstrap() {
+    setFeedStatus('connecting');
+    try {
+      const resp = await fetch('/api/burrows', { cache: 'no-store' });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      applySnapshot(await resp.json());
+      setFeedStatus('live');
+      openStream();
+    } catch {
+      // No API available (static dev server / offline) — keep showcase data
+      setFeedStatus('showcase');
+      firstSnapshot = false;
+    }
+  }
+
+  // Tick the per-row "last report" labels without re-rendering rows
+  setInterval(() => {
+    document.querySelectorAll('.burrow-lastseen').forEach(el => {
+      const burrow = LIVE_STATE.burrows.find(b => b.name === el.getAttribute('data-name'));
+      const t = burrow && relativeGossipTime(burrow);
+      if (t) el.textContent = `📡 last report ${t}`;
+    });
+  }, 5000);
+
+  bootstrap();
 }
 
 /* ----------------------------------------------------
@@ -682,16 +1195,16 @@ function initWishingWell() {
       
       item.innerHTML = `
         <div class="wish-votes">
-          <button class="wish-vote-btn" data-id="${wish.id}" aria-label="Upvote request">▲</button>
-          <span class="wish-votes-count">${wish.votes}</span>
+          <button class="wish-vote-btn" data-id="${esc(wish.id)}" aria-label="Upvote request">▲</button>
+          <span class="wish-votes-count">${esc(wish.votes)}</span>
         </div>
         <div class="wish-details">
-          <h4 style="font-weight: 600; font-size: 1.05rem; margin-bottom: 0.25rem;">${wish.title}</h4>
-          <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.4;">${wish.desc}</p>
+          <h4 class="wish-title">${esc(wish.title)}</h4>
+          <p class="wish-blurb">${esc(wish.desc)}</p>
           <div class="wish-meta">
-            <span class="srv-badge active-srv" style="font-size: 0.65rem;">${wish.category.toUpperCase()}</span>
-            <span class="wish-status-badge ${wish.status}">${wish.status.toUpperCase()}</span>
-            <span style="font-size: 0.72rem; color: var(--text-muted); font-family: var(--font-mono); margin-left: auto;">📡 Seeding: ${wish.seeding.join(', ')}</span>
+            <span class="srv-badge active-srv wish-cat-badge">${esc(String(wish.category ?? '').toUpperCase())}</span>
+            <span class="wish-status-badge ${esc(wish.status)}">${esc(String(wish.status ?? '').toUpperCase())}</span>
+            <span class="wish-seeding">📡 Seeding: ${esc((wish.seeding || []).join(', '))}</span>
           </div>
         </div>
       `;
@@ -703,9 +1216,13 @@ function initWishingWell() {
           found.votes++;
           saveWishes();
           renderWishes();
-          
+
+          // Keep keyboard focus on the same wish's vote button across the re-render
+          const restored = listContainer.querySelector(`.wish-vote-btn[data-id="${CSS.escape(id)}"]`);
+          if (restored) restored.focus();
+
           if (window.printTerminalDirectLine) {
-            window.printTerminalDirectLine(`\n[Wishing Well] Cast consensus vote for request '${found.title}' (+1). Current tally: ${found.votes}`);
+            window.printTerminalDirectLine(`\n[Wishing Well] Cast consensus vote for request '${esc(found.title)}' (+1). Current tally: ${esc(found.votes)}`);
           }
         }
       });
@@ -738,7 +1255,7 @@ function initWishingWell() {
       renderWishes();
 
       if (window.printTerminalDirectLine) {
-        window.printTerminalDirectLine(`\n[Wishing Well] Broadcasted new request descriptor: '${newWish.title}'. Syncing to gossip pool...`);
+        window.printTerminalDirectLine(`\n[Wishing Well] Broadcasted new request descriptor: '${esc(newWish.title)}'. Syncing to gossip pool...`);
       }
 
       titleInput.value = '';
@@ -828,7 +1345,7 @@ function initTerminal() {
 
     const connLine = document.createElement('div');
     connLine.className = 'terminal-line';
-    connLine.innerHTML = `Connecting to ${wsUri} ... <span class="text-glow-green">CONNECTED</span>\nArgon2id KDF parameters loaded.\nEnter username (try 'alice'):`;
+    connLine.innerHTML = `Connecting to ${esc(wsUri)} ... <span class="text-glow-green">CONNECTED</span>\nArgon2id KDF parameters loaded.\nEnter username (try 'alice'):`;
     output.appendChild(connLine);
     output.scrollTop = output.scrollHeight;
     
@@ -841,6 +1358,8 @@ function initTerminal() {
     help: () => {
       return `Available commands:
   <span class="text-white">help</span>            - Display this directory of commands.
+  <span class="text-white">glass</span>           - Query the LIVE directory index & Looking Glasses.
+  <span class="text-white">publish</span>         - How Looking Glasses publish to this directory.
   <span class="text-white">status</span>          - Check state of local Burrow server.
   <span class="text-white">tunnels</span>         - List federated secure S2S Tunnel connections.
   <span class="text-white">warren</span>          - Search the swarm DHT catalogue (rabbit:// links).
@@ -851,6 +1370,43 @@ function initTerminal() {
   <span class="text-white">mirrors</span>         - Toggle Cyber-Mystical cyan-purple rain.
   <span class="text-white">rabbit</span>          - Show a secret from Wonderland.
   <span class="text-white">clear</span>           - Clear console window buffer.`;
+    },
+    glass: () => {
+      const feedLabel = LIVE_STATE.feed === 'live'
+        ? '<span class="text-glow-green">LIVE</span>'
+        : `<span class="text-purple">${LIVE_STATE.feed.toUpperCase()}</span>`;
+      const glassRows = LIVE_STATE.glasses.length
+        ? LIVE_STATE.glasses.map(g => {
+            const tag = g.official ? '<span class="text-glow-green">[OFFICIAL]</span>' : '<span class="text-purple">[COMMUNITY]</span>';
+            const state = g.fresh ? '<span class="text-glow-green">FRESH</span>' : '<span class="text-muted">STALE</span>';
+            return `  ◆ <span class="text-white">${esc(g.name)}</span> ${tag} ${state} · ${esc(g.burrowsReported)} burrows reported`;
+          }).join('\n')
+        : '  <span class="text-muted">(no Looking Glass has published yet — showing showcase seeds)</span>';
+      const rows = LIVE_STATE.burrows.map(b => {
+        const dot = b.status === 'online' ? '<span class="text-glow-green">●</span>' : '<span class="text-muted">●</span>';
+        const liveTag = b.live ? ' <span class="text-glow-green">[LIVE]</span>' : ' <span class="text-muted">[SEED]</span>';
+        const gossip = relativeGossipTime(b);
+        return `  ${dot} <span class="text-white">${esc(b.name)}</span>${liveTag} ${esc(String(b.status).toUpperCase())} · uptime ${esc(b.uptime)}${gossip ? ' · reported ' + gossip : ''}`;
+      }).join('\n');
+      const online = LIVE_STATE.burrows.filter(b => b.status === 'online').length;
+      return `[Directory Index — feed: ${feedLabel}]\n\nLooking Glasses publishing here:\n${glassRows}\n\nBurrows:\n${rows}\n\n  ${online}/${LIVE_STATE.burrows.length} burrows online. Realtime SSE stream: /api/events`;
+    },
+    publish: () => {
+      return `[Looking Glass → Directory Publishing]
+  Burrows do NOT announce here. They announce to the official Looking Glass
+  coordinator at <span class="text-white">tracker.rabbit.direct:4650</span> (set via gossip_coordinators).
+
+  Looking Glass indexes — official and community-run — publish their verified
+  views to this directory over HTTPS:
+
+  <span class="text-glow-green">$ node scripts/glass-publish.mjs --name glass.your-domain.net \\
+      --operator "You" --burrows ./verified-index.json \\
+      --directory ${location.origin}</span>
+
+  - A persistent glass keypair is generated at ~/.config/rabbithole/glass-keys/
+  - Publishes carry each burrow's own signed descriptor (verified twice)
+  - Publish every 60s; a glass silent for ~180s has its reports marked stale
+  - Endpoint: <span class="text-white">POST /api/publish</span> · Docs in the README`;
     },
     status: () => {
       return `[Burrow Status]
@@ -1006,7 +1562,7 @@ function initTerminal() {
 
     const userLine = document.createElement('div');
     userLine.className = 'terminal-line';
-    userLine.innerHTML = `<span class="terminal-prompt">${promptIndicator.textContent}</span> <span class="text-white">${rawCmd}</span>`;
+    userLine.innerHTML = `<span class="terminal-prompt">${esc(promptIndicator.textContent)}</span> <span class="text-white">${esc(rawCmd)}</span>`;
     output.appendChild(userLine);
 
     const parts = rawCmd.split(/\s+/);
@@ -1018,7 +1574,7 @@ function initTerminal() {
     if (terminalState === 'auth_user') {
       currentUser = rawCmd;
       terminalState = 'auth_password';
-      outputText = `Password for persona '${currentUser}':\n<span class="text-muted">(input hidden - type 'wonderland')</span>`;
+      outputText = `Password for persona '${esc(currentUser)}':\n<span class="text-muted">(input hidden - type 'wonderland')</span>`;
       input.type = 'password';
       promptIndicator.textContent = `[${currentUser}@${activeBurrow} AUTH]:`;
     } 
@@ -1028,10 +1584,10 @@ function initTerminal() {
       if (password.toLowerCase() === 'wonderland') {
         terminalState = 'chat_lobby';
         promptIndicator.textContent = `[${currentUser}@${activeBurrow} lobby]:`;
-        outputText = `\nAuthentication successful! Key pair enrolled.\nLogged in as <span class="text-glow-green">${currentUser}</span>.\n\nType message to chat, or '<span class="text-white">exit</span>' to close session.`;
-        
+        outputText = `\nAuthentication successful! Key pair enrolled.\nLogged in as <span class="text-glow-green">${esc(currentUser)}</span>.\n\nType message to chat, or '<span class="text-white">exit</span>' to close session.`;
+
         setTimeout(() => {
-          printTerminalDirectLine(`[System Operator]: Welcomed persona '${currentUser}' to the chat lobby.`, 'text-muted');
+          printTerminalDirectLine(`[System Operator]: Welcomed persona '${esc(currentUser)}' to the chat lobby.`, 'text-muted');
         }, 1000);
       } else {
         terminalState = 'normal';
@@ -1067,18 +1623,18 @@ function initTerminal() {
       }
       else if (command === 'connect') {
         let targetBurrow = args[0] || 'alice@wonderland';
-        const matched = BURROWS_DATA.find(b => b.name === targetBurrow);
+        const matched = LIVE_STATE.burrows.find(b => b.name === targetBurrow);
         if (matched && matched.status === 'online') {
           terminalState = 'auth_user';
           activeBurrow = matched.name;
-          outputText = `Connecting to ${matched.wsUri} ... <span class="text-glow-green">CONNECTED</span>\nArgon2id login parameters loaded.\nEnter username (try 'alice'):`;
+          outputText = `Connecting to ${esc(matched.wsUri)} ... <span class="text-glow-green">CONNECTED</span>\nArgon2id login parameters loaded.\nEnter username (try 'alice'):`;
           promptIndicator.textContent = `[username]:`;
         } else if (matched && matched.status !== 'online') {
-          outputText = `❌ Error: Cannot connect to '${targetBurrow}'. Host is offline.`;
+          outputText = `❌ Error: Cannot connect to '${esc(targetBurrow)}'. Host is offline.`;
         } else {
           terminalState = 'auth_user';
           activeBurrow = targetBurrow;
-          outputText = `Connecting to ws://${targetBurrow} ... <span class="text-glow-green">CONNECTED</span>\nArgon2id login parameters loaded.\nEnter username (try 'alice'):`;
+          outputText = `Connecting to ws://${esc(targetBurrow)} ... <span class="text-glow-green">CONNECTED</span>\nArgon2id login parameters loaded.\nEnter username (try 'alice'):`;
           promptIndicator.textContent = `[username]:`;
         }
       }
@@ -1086,7 +1642,7 @@ function initTerminal() {
         outputText = commands[command]();
       } 
       else {
-        outputText = `Command not found: <span class="text-white">${command}</span>. Type '<span class="text-glow-green">help</span>' for a list of endpoints.`;
+        outputText = `Command not found: <span class="text-white">${esc(command)}</span>. Type '<span class="text-glow-green">help</span>' for a list of endpoints.`;
       }
     }
 
@@ -1112,33 +1668,29 @@ function initTerminal() {
    9. IntersectionObserver Scroll Reveal Fallback
    ---------------------------------------------------- */
 function initScrollFallback() {
-  if (!CSS.supports('(animation-timeline: view()) and (animation-range: entry)')) {
-    const observerOptions = {
-      root: null,
-      threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
-    };
+  // Reduced motion: no reveal choreography at all — content is simply visible
+  if (REDUCED_MOTION.matches) return;
+  // Native scroll-driven animations handle the reveal (CSS path in style.css)
+  if (CSS.supports('(animation-timeline: view()) and (animation-range: entry)')) return;
 
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          const ratio = entry.intersectionRatio;
-          entry.target.style.opacity = Math.min(ratio * 1.5, 1);
-          const translateY = (1 - ratio) * 40;
-          entry.target.style.transform = `translateY(${translateY}px)`;
-          entry.target.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
-        } else {
-          entry.target.style.opacity = '0';
-          entry.target.style.transform = 'translateY(40px)';
-        }
-      });
-    }, observerOptions);
+  // The hidden state only ever applies once JS has confirmed it will reveal,
+  // so no-JS users always see everything
+  document.documentElement.classList.add('no-scroll-timeline');
 
-    document.querySelectorAll('.scroll-animate').forEach((el) => {
-      el.style.opacity = '0';
-      el.style.transform = 'translateY(40px)';
-      observer.observe(el);
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      // Very tall sections may never reach the 15% ratio, so also reveal
+      // once a viewport-significant slice of the element is on screen
+      const tallSlice = entry.intersectionRect.height >= window.innerHeight * 0.4;
+      if (entry.intersectionRatio >= 0.15 || tallSlice) {
+        entry.target.classList.add('revealed');
+        observer.unobserve(entry.target);
+      }
     });
-  }
+  }, { threshold: [0, 0.05, 0.1, 0.15] });
+
+  document.querySelectorAll('.scroll-animate').forEach((el) => observer.observe(el));
 }
 
 /* ----------------------------------------------------

@@ -38,27 +38,29 @@
         <img src="assets/rabbithole-logo.svg" alt="RabbitHole Logo" class="logo-img" id="header-logo">
         <span class="logo-text">RABBITHOLE</span>
       </a>
-      <span class="host-badge code-font" id="host-badge">tracker.rabbit.direct [VERIFIED]</span>
+      <span class="host-badge code-font" id="host-badge"><span class="hb-domain">tracker.rabbit.direct</span><span class="hb-path" id="host-badge-path">:~/</span><span class="hb-verified" aria-label="verified">&check;</span></span>
       <!-- Theme Switcher -->
       <button id="theme-switch-btn" class="theme-btn" aria-label="Toggle Color Theme">
         <span class="theme-btn-icon">🌓</span>
         <span class="theme-btn-text code-font">SYSTEM</span>
       </button>
-      <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Menu">
+      <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Menu" aria-expanded="false" aria-controls="main-nav">
+        <span class="bar"></span>
         <span class="bar"></span>
         <span class="bar"></span>
       </button>
       <nav id="main-nav">
         <ul>
-          <li><a href="#about" id="nav-about">The Vision</a></li>
-          <li><a href="#ecosystem" id="nav-eco">Ecosystem</a></li>
-          <li><a href="#directory" id="nav-glass">Looking Glass</a></li>
-          <li><a href="#legacy" id="nav-legacy">Legacy Doors</a></li>
-          <li><a href="#wishing-well" id="nav-well">Wishing Well</a></li>
-          <li><a href="#get-started" id="nav-start">Get Started</a></li>
-          <li><a href="https://mirrorward.co" target="_blank" class="glow-link-purple" style="font-weight: 600; border-bottom: 1px dashed var(--accent-purple); padding-bottom: 2px;">mirrorward.co &nearr;</a></li>
+          <li><a href="#about" id="nav-about"><span class="nav-index code-font" aria-hidden="true">01</span>The Vision</a></li>
+          <li><a href="#ecosystem" id="nav-eco"><span class="nav-index code-font" aria-hidden="true">02</span>Ecosystem</a></li>
+          <li><a href="#directory" id="nav-glass"><span class="nav-index code-font" aria-hidden="true">03</span>Looking Glass</a></li>
+          <li><a href="#legacy" id="nav-legacy"><span class="nav-index code-font" aria-hidden="true">04</span>Legacy Doors</a></li>
+          <li><a href="#wishing-well" id="nav-well"><span class="nav-index code-font" aria-hidden="true">05</span>Wishing Well</a></li>
+          <li><a href="#get-started" id="nav-start"><span class="nav-index code-font" aria-hidden="true">06</span>Get Started</a></li>
+          <li><a href="https://mirrorward.co" target="_blank" class="glow-link-purple">mirrorward.co &nearr;</a></li>
           <li><a href="#console" id="nav-console" class="cta-nav">Run Console</a></li>
         </ul>
+        <span id="nav-indicator" aria-hidden="true"></span>
       </nav>
     </div>
   </header>
@@ -88,7 +90,7 @@
           <div class="mirror-frame">
             <div class="mirror-glass">
               <div class="mirror-reflection">
-                <img src="assets/rabbithole-logo.svg" alt="RabbitHole Logo Glowing" class="mirror-rabbit" style="filter: drop-shadow(0 0 15px var(--accent-green));">
+                <img src="assets/rabbithole-logo.svg" alt="RabbitHole Logo Glowing" class="mirror-rabbit">
               </div>
               <div class="mirror-overlay">
                 <span class="overlay-text code-font">&lt;SHATTER THE GLASS&gt;</span>
@@ -102,7 +104,7 @@
     </section>
 
     <!-- Network Live Stats Panel -->
-    <section class="section-container" style="padding-top: 0; padding-bottom: 2rem;">
+    <section class="section-container stats-strip">
       <div class="stats-panel glassmorphic">
         <div class="stats-grid">
           <div class="stat-item">
@@ -111,15 +113,15 @@
           </div>
           <div class="stat-item">
             <span class="stat-label code-font">Swarm Peers</span>
-            <span class="stat-value text-glow" style="color: var(--accent-purple);" id="stat-peers">2,453</span>
+            <span class="stat-value text-glow text-purple stat-static" id="stat-peers" title="showcase figure">2,453</span>
           </div>
           <div class="stat-item">
             <span class="stat-label code-font">Looking Glasses</span>
-            <span class="stat-value text-glow" style="color: var(--accent-cyan);">3 Indexes</span>
+            <span class="stat-value text-glow text-cyan" id="stat-glasses">3 Indexes</span>
           </div>
           <div class="stat-item">
             <span class="stat-label code-font">Active Tunnels</span>
-            <span class="stat-value text-glow-green">24 S2S</span>
+            <span class="stat-value text-glow-green stat-static" title="showcase figure">24 S2S</span>
           </div>
         </div>
       </div>
@@ -259,13 +261,18 @@
           <h2 class="section-title">The Looking Glass Directory</h2>
           <div class="title-bar"></div>
           <p class="section-subtitle">
-            This tracker (<strong>rabbithole.directory</strong>) acts as the primary coordination Looking Glass node. 
-            Public Burrows announce signed descriptors to the gossip rendezvous endpoint at <code>tracker.rabbit.direct:4650</code> to surface in the index below.
+            Public Burrows announce Ed25519-signed descriptors to the official Looking Glass coordinator at <code>tracker.rabbit.direct:4650</code>.
+            Looking Glass indexes — the official one and community-run mirrors — publish their verified views to this directory
+            via <code>POST /api/publish</code>, and the live index below updates in realtime as publishes arrive.
           </p>
+          <div class="feed-status code-font feed-connecting" id="feed-status" role="status">
+            <span class="feed-dot"></span>
+            <span id="feed-status-text">CONNECTING…</span>
+          </div>
         </div>
 
         <!-- Gossip Network Stats Embedded -->
-        <div class="stats-panel glassmorphic" style="padding: 1.25rem 2rem; margin-bottom: 2.5rem; background: rgba(13, 18, 30, 0.35);">
+        <div class="stats-panel glassmorphic stats-panel-embedded">
           <div class="stats-grid">
             <div class="stat-item">
               <span class="stat-label code-font">Gossiping Burrows</span>
@@ -273,23 +280,23 @@
             </div>
             <div class="stat-item">
               <span class="stat-label code-font">Swarm Nodes</span>
-              <span class="stat-value text-glow" style="color: var(--accent-purple);">2,453</span>
+              <span class="stat-value text-glow text-purple stat-static" title="showcase figure">2,453</span>
             </div>
             <div class="stat-item">
-              <span class="stat-label code-font">Gossip Frequency</span>
-              <span class="stat-value text-glow" style="color: var(--accent-cyan);">60s / UDP</span>
+              <span class="stat-label code-font">Looking Glasses</span>
+              <span class="stat-value text-glow text-cyan" id="directory-stat-glasses">—</span>
             </div>
             <div class="stat-item">
               <span class="stat-label code-font">Verification State</span>
-              <span class="stat-value text-glow-green">100% Signed</span>
+              <span class="stat-value text-glow-green stat-static" title="showcase figure">100% Signed</span>
             </div>
           </div>
         </div>
 
         <!-- Controls -->
-        <div class="directory-controls glassmorphic" style="margin-bottom: 2rem;">
+        <div class="directory-controls glassmorphic">
           <div class="search-box">
-            <span class="search-icon">🔍</span>
+            <span class="search-icon" aria-hidden="true">🔍</span>
             <input type="text" id="directory-search" placeholder="Filter by name, SysOp, IP or fingerprint..." aria-label="Search burrows">
           </div>
           <div class="category-filters">
@@ -429,19 +436,22 @@ Plan:
                 </div>
                 <div class="panel-terminal-preview glassmorphic">
                   <div class="radio-mock-player code-font">
-                    <div class="radio-title-track animate-marquee">📻 NOW PLAYING: Mirrorward Pirate Radio - Synthwave Mix Vol. 4</div>
+                    <div class="radio-title-track animate-marquee">
+                      <span>📻 NOW PLAYING: Mirrorward Pirate Radio - Synthwave Mix Vol. 4</span>
+                      <span aria-hidden="true">📻 NOW PLAYING: Mirrorward Pirate Radio - Synthwave Mix Vol. 4</span>
+                    </div>
                     <div class="radio-visualizer">
-                      <div class="bar-vis" style="height: 60%;"></div>
-                      <div class="bar-vis" style="height: 80%;"></div>
-                      <div class="bar-vis" style="height: 45%;"></div>
-                      <div class="bar-vis" style="height: 95%;"></div>
-                      <div class="bar-vis" style="height: 70%;"></div>
-                      <div class="bar-vis" style="height: 30%;"></div>
-                      <div class="bar-vis" style="height: 85%;"></div>
+                      <div class="bar-vis"></div>
+                      <div class="bar-vis"></div>
+                      <div class="bar-vis"></div>
+                      <div class="bar-vis"></div>
+                      <div class="bar-vis"></div>
+                      <div class="bar-vis"></div>
+                      <div class="bar-vis"></div>
                     </div>
                     <div class="radio-controls">
                       <span>⏮</span> <span class="play-btn">⏸</span> <span>⏭</span>
-                      <span style="margin-left: auto;">ICY: 128 kbps / Stereo</span>
+                      <span class="radio-meta">ICY: 128 kbps / Stereo</span>
                     </div>
                   </div>
                 </div>
@@ -494,16 +504,16 @@ LIST
         <div class="wishing-grid">
           <!-- Left side: List of wishes -->
           <div class="wishes-panel glassmorphic">
-            <h3 class="panel-subtitle code-font" style="text-align: left; margin-bottom: 1.5rem; color: var(--accent-green);">&gt;_ ACTIVE REQUESTS</h3>
+            <h3 class="panel-subtitle code-font">&gt;_ ACTIVE REQUESTS</h3>
             <div id="wishes-list" class="wishes-list">
               <!-- Rendered dynamically via JS -->
             </div>
           </div>
 
           <!-- Right side: Add a wish form -->
-          <div class="wish-form-card glassmorphic" style="padding: 2rem; text-align: left;">
-            <h3 class="panel-subtitle code-font" style="margin-bottom: 1rem; color: var(--accent-purple);">&gt;_ MAKE A WISH</h3>
-            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem;">
+          <div class="wish-form-card glassmorphic">
+            <h3 class="panel-subtitle code-font">&gt;_ MAKE A WISH</h3>
+            <p class="wish-form-intro">
               Submit a new request to the gossip pool. Requires peer consensus nodes to seed.
             </p>
             <form id="new-wish-form">
@@ -521,11 +531,11 @@ LIST
                   <option value="Client">Clients & UI</option>
                 </select>
               </div>
-              <div class="form-group" style="margin-bottom: 1.5rem;">
+              <div class="form-group">
                 <label for="wish-desc" class="code-font">Description</label>
                 <textarea id="wish-desc" rows="3" placeholder="Explain the rationale behind this request..." required></textarea>
               </div>
-              <button type="submit" class="btn btn-primary" style="width: 100%;">Cast Wish into Well</button>
+              <button type="submit" class="btn btn-primary btn-block">Cast Wish into Well</button>
             </form>
           </div>
         </div>
@@ -601,6 +611,15 @@ LIST
               <span class="config-line">telnet_enabled = true</span>
             </div>
             
+            <h4 class="sub-heading code-font">Run a Community Looking Glass</h4>
+            <div class="install-block code-font">
+              <span class="comment"># Your burrow surfaces here automatically via gossip_coordinators.</span>
+              <span class="comment"># Running your own Looking Glass index? Publish your verified view</span>
+              <span class="comment"># to this directory (Ed25519 glass identity auto-generated):</span>
+              <span class="command">$ node scripts/glass-publish.mjs --name glass.your-domain.net \</span>
+              <span class="command">&nbsp;&nbsp;&nbsp;&nbsp;--operator "You" --burrows ./verified-index.json</span>
+            </div>
+
             <a href="https://github.com/mirrorward/rabbithole/tree/main/examples/flagship-burrow.toml" class="btn btn-secondary card-btn" target="_blank">View Config Example</a>
           </div>
 
@@ -646,9 +665,9 @@ LIST
         <button class="modal-close" id="modal-close-btn" aria-label="Close details">&times;</button>
       </div>
       <div class="modal-body">
-        <div class="modal-tabs">
-          <button class="modal-tab-btn active" id="btn-tab-info">Server Info</button>
-          <button class="modal-tab-btn" id="btn-tab-json">Raw Descriptor JSON</button>
+        <div class="modal-tabs" role="tablist">
+          <button class="modal-tab-btn active" id="btn-tab-info" role="tab" aria-selected="true" aria-controls="modal-panel-info">Server Info</button>
+          <button class="modal-tab-btn" id="btn-tab-json" role="tab" aria-selected="false" aria-controls="modal-panel-json">Raw Descriptor JSON</button>
         </div>
         
         <div class="modal-tab-panel active" id="modal-panel-info">
@@ -671,9 +690,15 @@ LIST
                 <!-- Badges will go here -->
               </div>
             </div>
+            <div class="info-block">
+              <span class="info-label">Reported By (Looking Glasses)</span>
+              <div class="listeners-badges" id="info-sources-badges">
+                <!-- Glass source badges will go here -->
+              </div>
+            </div>
             <div class="info-block full-width">
               <span class="info-label">SysOp Announcement / .plan</span>
-              <pre class="info-plan-text" id="info-plan-text" style="font-family: var(--font-mono); line-height: 1.4; white-space: pre-wrap; margin: 0; background: rgba(0,0,0,0.2); padding: 0.75rem; border-radius: 4px; border: 1px solid var(--border-color);"></pre>
+              <pre class="info-plan-text" id="info-plan-text"></pre>
             </div>
           </div>
         </div>
