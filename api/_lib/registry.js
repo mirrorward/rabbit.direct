@@ -14,6 +14,7 @@
 // ==========================================================================
 
 import crypto from 'node:crypto';
+import { trackerSnapshot, TRACKER_GLASS_NAME } from './tracker.js';
 
 // A glass (and the burrows it reports online) is fresh within this window.
 // Glasses publish every ~60s; allow two missed publishes.
@@ -393,8 +394,10 @@ export function toPublicGlass(record, now) {
 }
 
 export async function ensureSeeded(store) {
-  const version = await store.getVersion();
-  if (version > 0) return;
+  // Seed on actual emptiness, not version: the official tracker bumps
+  // rh:version from the shared Redis before the directory's first read.
+  const existing = await store.getAllBurrows();
+  if (existing.length > 0) return;
   for (const seed of SEED_BURROWS) {
     await store.putBurrow({ ...seed, seed: true });
   }
@@ -410,14 +413,42 @@ export async function ensureSeeded(store) {
 export async function directorySnapshot(store) {
   await ensureSeeded(store);
   const now = Date.now();
-  const [burrowRecords, glassRecords, version, log] = await Promise.all([
+  const [burrowRecords, glassRecords, version, log, tracker] = await Promise.all([
     store.getAllBurrows(),
     store.getAllGlasses(),
     store.getVersion(),
-    store.getLog(20)
+    store.getLog(20),
+    trackerSnapshot(now)
   ]);
-  const burrows = burrowRecords
-    .map(r => toPublicBurrow(r, now))
+
+  // Fold the official tracker's live records (read from the shared Redis)
+  // into the published view. Same-name resolution: a tracker record replaces
+  // seeds and same-identity publishes (merging their sources); when
+  // identities differ, the earlier-registered record wins (first-key-wins).
+  const byName = new Map();
+  for (const record of burrowRecords) {
+    byName.set(record.name.toLowerCase(), toPublicBurrow(record, now));
+  }
+  for (const tb of tracker.burrows) {
+    const key = tb.name.toLowerCase();
+    const existing = byName.get(key);
+    if (!existing || existing.seed) {
+      byName.set(key, tb);
+      continue;
+    }
+    if (existing.identity === tb.identity) {
+      byName.set(key, {
+        ...tb,
+        status: existing.status === 'online' || tb.status === 'online' ? 'online' : 'offline',
+        firstSeen: Math.min(existing.firstSeen ?? tb.firstSeen, tb.firstSeen),
+        sources: [...tb.sources, ...(existing.sources || [])]
+      });
+    } else if (tb.firstSeen < (existing.firstSeen ?? Infinity)) {
+      byName.set(key, tb);
+    }
+  }
+
+  const burrows = [...byName.values()]
     .sort((a, b) => {
       if ((a.status === 'online') !== (b.status === 'online')) {
         return a.status === 'online' ? -1 : 1;
@@ -425,8 +456,12 @@ export async function directorySnapshot(store) {
       if (a.live !== b.live) return a.live ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
+
   const glasses = glassRecords
+    .filter(r => r.name !== TRACKER_GLASS_NAME || !tracker.glass)
     .map(r => toPublicGlass(r, now))
+    .concat(tracker.glass ? [tracker.glass] : [])
     .sort((a, b) => (a.official !== b.official ? (a.official ? -1 : 1) : a.name.localeCompare(b.name)));
+
   return { version, now, durable: store.durable, burrows, glasses, log };
 }

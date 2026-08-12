@@ -27,6 +27,7 @@ import {
   MAX_GLASSES,
   MAX_BURROWS
 } from './_lib/registry.js';
+import { trackerNameBinding } from './_lib/tracker.js';
 
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -105,6 +106,13 @@ export default async function handler(req, res) {
     const identityKey = entry.publicKey.toLowerCase();
     if (existing && !existing.seed && existing.identityKey !== identityKey) {
       rejected.push({ name, reason: 'name already bound to a different burrow identity (first-key-wins)' });
+      continue;
+    }
+    // Names claimed on the official tracker (shared Redis) are bound to
+    // that identity network-wide.
+    const trackerKey = await trackerNameBinding(name);
+    if (trackerKey && trackerKey !== identityKey) {
+      rejected.push({ name, reason: 'name is bound to a different identity on the official tracker (first-key-wins)' });
       continue;
     }
     const isNew = !existing || existing.seed;
