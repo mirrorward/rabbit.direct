@@ -349,10 +349,17 @@ html.nav-locked {
   }
 
   #main-nav {
+    /* The header's backdrop-filter makes it the containing block for fixed
+       descendants, so viewport-resolved inset collapses to the header box.
+       Explicit top/height coordinates work in either containing block. */
     position: fixed;
-    inset: var(--header-h) 0 0 0;
+    top: var(--header-h);
+    left: 0;
+    right: 0;
+    bottom: auto;
     width: 100%;
-    height: auto;
+    height: calc(100vh - var(--header-h));
+    height: calc(100dvh - var(--header-h));
     background: var(--nav-overlay-bg);
     backdrop-filter: blur(24px) saturate(140%);
     -webkit-backdrop-filter: blur(24px) saturate(140%);
@@ -796,11 +803,9 @@ section {
   padding: var(--space-section) var(--space-gutter);
 }
 
-/* Anchor targets clear the fixed header (belt and braces alongside the
-   html scroll-padding-top set in the reset layer — never redefine that) */
-section[id] {
-  scroll-margin-top: calc(var(--header-h) + 1rem);
-}
+/* Anchor offset is owned solely by html { scroll-padding-top } in the reset
+   layer — a section-level scroll-margin-top would stack on top of it and
+   double the landing gap. */
 
 /* Stats strip section right under the hero (was inline padding) */
 .stats-strip {
@@ -1657,11 +1662,12 @@ footer .glow-link-purple:hover {
   padding: clamp(1.25rem, 3vw, 2rem);
 }
 
-/* Embedded sub-panel inside the directory section (was inline styles) */
+/* Embedded sub-panel inside the directory section (was inline styles).
+   No background override — the themed .glassmorphic surface applies, which
+   keeps the band legible in light theme. */
 .stats-panel-embedded {
   padding: 1.25rem clamp(1rem, 3vw, 2rem);
   margin-bottom: 2.5rem;
-  background: rgba(13, 18, 30, 0.35);
 }
 
 .stats-grid {
@@ -2185,6 +2191,15 @@ dialog.modal[open] .modal-content {
 
 .hb-domain {
   color: var(--text-muted);
+}
+
+/* Between 1440 and 1920 there isn't room for domain + live path — the live
+   path IS the wayfinding feature, so the static domain yields (full domain
+   stays in the badge's title tooltip) */
+@media (min-width: 1440px) and (max-width: 1919.98px) {
+  .hb-domain {
+    display: none;
+  }
 }
 
 .hb-path {
@@ -2882,9 +2897,11 @@ dialog.modal[open] .modal-content {
     to { opacity: 1; transform: none; }
   }
 
+  /* Opacity-only: a filling transform animation would leave the header a
+     containing block for the fixed mobile nav overlay forever */
   @keyframes header-in {
-    from { transform: translateY(-100%); }
-    to { transform: none; }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
   #main-header {
@@ -3331,5 +3348,18 @@ html.no-scroll-timeline .scroll-animate.revealed {
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* iOS Safari zooms the page when focusing inputs under 16px — keep the
+   terminal and form inputs at 1rem on touch-sized screens */
+@media (max-width: 768px) {
+  .terminal-input,
+  #terminal-input-field,
+  #directory-search,
+  #new-wish-form input,
+  #new-wish-form select,
+  #new-wish-form textarea {
+    font-size: 1rem;
   }
 }

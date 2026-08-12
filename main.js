@@ -403,6 +403,10 @@ function initScrollSpy() {
   if (!sections.length) return;
 
   const headerH = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-h'), 10) || 68;
+  // Anchor clicks land sections at scroll-padding-top (header + 1rem), so the
+  // spy threshold must sit at or below that landing line or the clicked
+  // section never becomes active.
+  const spyOffset = headerH + 24;
   let activeId = null;
 
   const activeLink = () => activeId ? nav.querySelector(`a[href="#${activeId}"]`) : null;
@@ -433,7 +437,7 @@ function initScrollSpy() {
   function refresh() {
     let current = null;
     for (const section of sections) {
-      if (section.getBoundingClientRect().top <= headerH + 8) {
+      if (section.getBoundingClientRect().top <= spyOffset) {
         current = section.id;
       }
     }
@@ -441,7 +445,7 @@ function initScrollSpy() {
   }
 
   const observer = new IntersectionObserver(refresh, {
-    rootMargin: `-${headerH + 8}px 0px -55% 0px`,
+    rootMargin: `-${spyOffset}px 0px -55% 0px`,
     threshold: 0
   });
   sections.forEach(section => observer.observe(section));
