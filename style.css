@@ -64,7 +64,7 @@
     --bg-card: rgba(13, 18, 30, 0.5);     /* Glass Base */
     --bg-card-hover: rgba(22, 30, 49, 0.65);
     
-    --accent-purple: oklch(58% 0.22 310);  /* Alice Amethyst */
+    --accent-purple: oklch(63% 0.22 310);  /* Alice Amethyst (lifted for 4.5:1 text contrast) */
     --accent-purple-glow: rgba(193, 73, 224, 0.35);
     
     --accent-green: oklch(78% 0.23 145);   /* Matrix Emerald */
@@ -992,7 +992,6 @@ section {
   border-top: 1px solid rgba(255, 255, 255, 0.05);
   padding-top: 1rem;
   letter-spacing: 0.05em;
-  opacity: 0.8;
 }
 
 /* Specific glows */
@@ -1770,16 +1769,26 @@ footer .glow-link-purple:hover {
 
 .burrow-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1.2fr) auto minmax(0, 1.2fr) auto;
+  /* Fixed tracks (not `auto`) so badges, sparklines and Inspect buttons line
+     up from row to row — each row is its own grid */
+  grid-template-columns: 12px minmax(0, 1.4fr) minmax(0, 1fr) 9.5rem 6.5rem;
   align-items: center;
   gap: 2rem;
   padding: clamp(1rem, 3vw, 1.5rem) clamp(1rem, 3.5vw, 2rem);
 }
 
+/* Tablet: tighter tracks so the info column keeps its room */
+@media (max-width: 1100px) {
+  .burrow-row {
+    grid-template-columns: 12px minmax(0, 1.3fr) minmax(0, 1fr) 7.5rem auto;
+    gap: 1.25rem;
+  }
+}
+
 /* Badges + sparkline persist through tablet widths; they only leave ≤768 */
 @media (max-width: 768px) {
   .burrow-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: 12px minmax(0, 1fr) auto;
     gap: 1.5rem;
   }
   .burrow-row .sparkline-container,
@@ -1791,12 +1800,20 @@ footer .glow-link-purple:hover {
 /* Single-column stack stays left-aligned — centered rows fight the
    terminal identity */
 @media (max-width: 480px) {
+  /* Status dot stays beside the name instead of floating on its own line;
+     Inspect drops under the info column */
   .burrow-row {
-    grid-template-columns: 1fr;
-    gap: 1rem;
+    grid-template-columns: 12px minmax(0, 1fr);
+    column-gap: 0.85rem;
+    row-gap: 0.85rem;
+    align-items: start;
   }
   .burrow-indicator-wrapper {
     justify-content: flex-start;
+    padding-top: 0.55rem;
+  }
+  .burrow-row > div:last-child {
+    grid-column: 2;
   }
 }
 
@@ -2279,7 +2296,7 @@ dialog.modal[open] .modal-content {
   --accent-green: oklch(50% 0.18 145);   /* Forest Digital Green */
   --accent-green-glow: rgba(0, 180, 70, 0.12);
   
-  --accent-cyan: oklch(52% 0.14 200);    /* Classic Cyan */
+  --accent-cyan: oklch(47% 0.13 200);    /* Classic Cyan (4.5:1 on tinted panels) */
   --accent-cyan-glow: rgba(14, 165, 233, 0.12);
 
   --text-light: oklch(20% 0.015 240);    /* Obsidian Dark Text */
@@ -2314,7 +2331,7 @@ dialog.modal[open] .modal-content {
     --accent-green: oklch(50% 0.18 145);   /* Forest Digital Green */
     --accent-green-glow: rgba(0, 180, 70, 0.12);
     
-    --accent-cyan: oklch(52% 0.14 200);    /* Classic Cyan */
+    --accent-cyan: oklch(47% 0.13 200);    /* Classic Cyan (4.5:1 on tinted panels) */
     --accent-cyan-glow: rgba(14, 165, 233, 0.12);
 
     --text-light: oklch(20% 0.015 240);    /* Obsidian Dark Text */
@@ -2474,7 +2491,7 @@ dialog.modal[open] .modal-content {
 }
 
 .wish-status-badge.progress {
-  background: rgba(168, 85, 247, 0.15);
+  background: rgba(168, 85, 247, 0.1);
   color: var(--accent-purple);
   border: 1px solid rgba(168, 85, 247, 0.3);
 }
@@ -3299,7 +3316,7 @@ html.no-scroll-timeline .scroll-animate.revealed {
   white-space: pre;
 }
 
-.install-block .comment { color: #6b7689; }
+.install-block .comment { color: #7d889b; }
 .install-block .comment:not(:first-child) { margin-top: 0.6rem; }
 .install-block .command { color: #00ff66; }
 .install-block .config-line { color: #d7e0d9; }
@@ -3362,4 +3379,40 @@ html.no-scroll-timeline .scroll-animate.revealed {
   #new-wish-form textarea {
     font-size: 1rem;
   }
+}
+
+/* ----------------------------------------------------
+   Polish pass: inline code, empty-state hint, focusable code blocks
+   ---------------------------------------------------- */
+p code,
+li code,
+strong code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 0.05em 0.35em;
+  border-radius: 4px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-color);
+}
+
+.directory-empty-hint {
+  display: block;
+  margin-top: 0.75rem;
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Scrollable command blocks are keyboard-focusable (tabindex=0) */
+.install-block:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+/* Primary CTA: the purple→cyan gradient is mid-tone in both themes, so the
+   label stays white instead of flipping to dark text in light mode */
+.btn-primary,
+.btn-primary:hover {
+  color: #fff;
 }
