@@ -151,6 +151,7 @@
     <section id="about" class="scroll-animate">
       <div class="section-container">
         <div class="section-header">
+          <div class="badge section-eyebrow"><span class="eyebrow-index">01</span>SOVEREIGN VISION</div>
           <h2 class="section-title">The Sovereign Vision</h2>
           <div class="title-bar"></div>
         </div>
@@ -200,6 +201,7 @@
     <section id="ecosystem" class="scroll-animate">
       <div class="section-container">
         <div class="section-header">
+          <div class="badge section-eyebrow"><span class="eyebrow-index">02</span>ARCHITECTURE</div>
           <h2 class="section-title">The RabbitHole Architecture</h2>
           <div class="title-bar"></div>
           <p class="section-subtitle">A decentralized network of self-contained Burrows, federated via Tunnels, indexed by Looking Glasses.</p>
@@ -277,7 +279,7 @@
     <section id="directory" class="scroll-animate">
       <div class="section-container">
         <div class="section-header">
-          <div class="badge" id="tracker-badge">RHP LOOKING GLASS INDEX</div>
+          <div class="badge section-eyebrow" id="tracker-badge"><span class="eyebrow-index">03</span>LOOKING GLASS INDEX</div>
           <h2 class="section-title">The Looking Glass Directory</h2>
           <div class="title-bar"></div>
           <p class="section-subtitle">
@@ -340,6 +342,7 @@
     <section id="legacy" class="scroll-animate">
       <div class="section-container">
         <div class="section-header">
+          <div class="badge section-eyebrow"><span class="eyebrow-index">04</span>LEGACY DOORS</div>
           <h2 class="section-title">The Legacy Doors</h2>
           <div class="title-bar"></div>
           <p class="section-subtitle">Yesterday's protocols meet today's speeds. RabbitHole exposes your server across multiple vintage interfaces.</p>
@@ -513,7 +516,7 @@ LIST
     <section id="wishing-well" class="scroll-animate">
       <div class="section-container">
         <div class="section-header">
-          <div class="badge" id="wishing-well-badge">RHP WISHING WELL</div>
+          <div class="badge section-eyebrow" id="wishing-well-badge"><span class="eyebrow-index">05</span>WISHING WELL</div>
           <h2 class="section-title">The Wishing Well</h2>
           <div class="title-bar"></div>
           <p class="section-subtitle">
@@ -566,6 +569,7 @@ LIST
     <section id="console" class="scroll-animate">
       <div class="section-container">
         <div class="section-header">
+          <div class="badge section-eyebrow"><span class="eyebrow-index">>_</span>CONSOLE</div>
           <h2 class="section-title">The Terminal Client</h2>
           <div class="title-bar"></div>
           <p class="section-subtitle">Interact with the RabbitHole network directly from the virtual terminal console below.</p>
@@ -589,7 +593,7 @@ LIST
           </div>
           <div class="terminal-input-line code-font">
             <span class="terminal-prompt" id="term-prompt-indicator">guest@rabbithole:~$</span>
-            <input type="text" id="terminal-input-field" class="terminal-input" autocomplete="off" spellcheck="false" aria-label="Terminal input field" autofocus>
+            <input type="text" id="terminal-input-field" class="terminal-input" autocomplete="off" spellcheck="false" aria-label="Terminal input field">
           </div>
         </div>
       </div>
@@ -599,6 +603,7 @@ LIST
     <section id="get-started" class="scroll-animate">
       <div class="section-container">
         <div class="section-header">
+          <div class="badge section-eyebrow"><span class="eyebrow-index">06</span>GET STARTED</div>
           <h2 class="section-title">Join the Network</h2>
           <div class="title-bar"></div>
           <p class="section-subtitle">Setting up a Burrow or client is straightforward. Reclaim your digital space in minutes.</p>
@@ -607,7 +612,7 @@ LIST
         <div class="get-started-grid">
           <!-- Setup a server (Burrow) -->
           <div class="get-started-card glassmorphic">
-            <div class="card-icon green-glow">🌐</div>
+            <div class="eco-icon-wrapper card-icon green-glow"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="eco-icon" aria-hidden="true"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg></div>
             <h3 class="card-title">1. Deploy a Burrow (Server)</h3>
             <p class="card-desc">
               Run a sovereign server to host chats, boards, files, wishing wells, and radio. You can compile it from source or spin up a lightweight Docker container.
@@ -645,7 +650,7 @@ LIST
 
           <!-- Get the Client -->
           <div class="get-started-card glassmorphic">
-            <div class="card-icon purple-glow">💻</div>
+            <div class="eco-icon-wrapper card-icon purple-glow"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="eco-icon" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></div>
             <h3 class="card-title">2. Choose Your Client</h3>
             <p class="card-desc">
               Connect to any Burrow using native RHP clients. Use the command line client, TUI dashboards, or install the embedded Leptos PWA from your browser.
@@ -661,10 +666,10 @@ LIST
 
             <h4 class="sub-heading">Supported Client Surfaces</h4>
             <ul class="clients-list code-font">
-              <li>⚡ <strong><code>rabbit</code> CLI</strong>: Command-line chat, files, and wishing well manager.</li>
-              <li>🖥️ <strong><code>rabbit-tui</code></strong>: Beautiful console interface with server uptime graphs.</li>
-              <li>🌐 <strong>Web App (PWA)</strong>: Leptos-based web interface served automatically.</li>
-              <li>☎️ <strong>Telnet / Hotline</strong>: Dial in with NetTerm, classic Hotline Client v1.23, or KDX.</li>
+              <li><strong><code>rabbit</code> CLI</strong>: Command-line chat, files, and wishing well manager.</li>
+              <li><strong><code>rabbit-tui</code></strong>: Beautiful console interface with server uptime graphs.</li>
+              <li><strong>Web App (PWA)</strong>: Leptos-based web interface served automatically.</li>
+              <li><strong>Telnet / Hotline</strong>: Dial in with NetTerm, classic Hotline Client v1.23, or KDX.</li>
             </ul>
 
             <div class="clients-actions">
