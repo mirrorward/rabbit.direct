@@ -3512,8 +3512,10 @@ strong code {
   box-shadow: none;
 }
 
-/* Wishing Well: the form stays in view while scanning the request list */
-@media (min-width: 993px) {
+/* Wishing Well: the form stays in view while scanning the request list —
+   only when the viewport is tall enough to show the whole form (~810px)
+   below the header, so the submit button can never be stuck off-screen */
+@media (min-width: 993px) and (min-height: 960px) {
   .wish-form-card {
     position: sticky;
     top: calc(var(--header-h) + 1.5rem);
