@@ -3416,3 +3416,114 @@ strong code {
 .btn-primary:hover {
   color: #fff;
 }
+
+/* ==========================================================================
+   Design pass 2: section eyebrows, card rhythm, terminal, small refinements
+   ========================================================================== */
+
+/* Every section gets the same numbered eyebrow (matches the nav indexes).
+   Only the hero badge pulses; section eyebrows sit still. */
+.section-header .section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  animation: none;
+  box-shadow: none;
+}
+
+.eyebrow-index {
+  opacity: 0.65;
+  padding-right: 0.6rem;
+  border-right: 1px solid currentColor;
+  line-height: 1;
+}
+
+/* Gradient rule under titles reads as a deliberate accent, not a stray bar */
+.section-title {
+  text-wrap: balance;
+}
+
+.section-header p,
+.section-subtitle {
+  text-wrap: pretty;
+}
+
+/* Ecosystem cards: reserve two lines for the meta footer so the rule above
+   it sits at the same height across all four cards */
+.eco-meta {
+  min-height: calc(0.8rem * 1.5 * 2 + 1rem + 1px);
+  line-height: 1.5;
+}
+
+/* Get Started icons now share the ecosystem icon tile */
+.get-started-card .card-icon {
+  font-size: inherit;
+  margin-bottom: 0.25rem;
+}
+
+.get-started-card:hover .eco-icon-wrapper {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.get-started-card .green-glow .eco-icon { color: var(--accent-green); }
+.get-started-card .purple-glow .eco-icon { color: var(--accent-purple); }
+
+/* Client surfaces: same ▸ marker as the Legacy Doors spec lists */
+.clients-list {
+  list-style: none;
+  padding: 0;
+  gap: 0.65rem;
+}
+
+.clients-list li {
+  position: relative;
+  padding-left: 1.25rem;
+  line-height: 1.55;
+}
+
+.clients-list li::before {
+  content: '▸';
+  position: absolute;
+  left: 0;
+  color: var(--accent-purple);
+}
+
+/* Terminal: the HTML whitespace between lines was rendering as blank rows
+   (pre-wrap on the container) — only individual lines preserve whitespace */
+#terminal-output-log {
+  white-space: normal;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+#terminal-output-log .terminal-line {
+  white-space: pre-wrap;
+}
+
+#terminal-output-log .terminal-line + .terminal-line {
+  margin-top: 0.35rem;
+}
+
+/* The window's focus-within glow is the focus indicator; no boxed input */
+#terminal-input-field:focus,
+#terminal-input-field:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Wishing Well: the form stays in view while scanning the request list —
+   only when the viewport is tall enough to show the whole form (~810px)
+   below the header, so the submit button can never be stuck off-screen */
+@media (min-width: 993px) and (min-height: 960px) {
+  .wish-form-card {
+    position: sticky;
+    top: calc(var(--header-h) + 1.5rem);
+    align-self: start;
+  }
+}
+
+/* Footer: brand block aligns with the top of the link columns */
+.footer-brand {
+  align-items: flex-start;
+}
