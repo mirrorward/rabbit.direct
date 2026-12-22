@@ -5,11 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RabbitHole | Sovereign Digital Burrows</title>
   <meta name="description" content="RabbitHole is a modern Rust revival of the golden age of online communities—Hotline, BBSes, and AOL. Reclaim your digital sovereignty. One server, many doors.">
-  
+  <meta name="theme-color" content="#070b13" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eef3f8" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="https://rabbit.direct/">
+
+  <!-- Social preview (Open Graph / Twitter) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RabbitHole">
+  <meta property="og:url" content="https://rabbit.direct/">
+  <meta property="og:title" content="RabbitHole | Sovereign Digital Burrows">
+  <meta property="og:description" content="A modern Rust revival of Hotline, BBSes, and AOL. Host your own Burrow and find others in the live Looking Glass directory. One server, many doors.">
+  <meta property="og:image" content="https://rabbit.direct/og-image.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="RabbitHole: down the rabbit hole, one server, many doors">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="RabbitHole | Sovereign Digital Burrows">
+  <meta name="twitter:description" content="A modern Rust revival of Hotline, BBSes, and AOL. One server, many doors.">
+  <meta name="twitter:image" content="https://rabbit.direct/og-image.png">
+
   <!-- Prevent theme flash -->
   <script>
     (function() {
-      const theme = localStorage.getItem('rabbithole-theme') || 'system';
+      let theme = 'system';
+      try { theme = localStorage.getItem('rabbithole-theme') || 'system'; } catch (e) {}
       document.documentElement.setAttribute('data-theme', theme);
     })();
   </script>
@@ -24,6 +43,7 @@
   
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="assets/rabbithole-logo.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
 <body>
   <!-- Ambient cyber background effects -->
@@ -34,13 +54,13 @@
   <!-- Header Navigation -->
   <header id="main-header">
     <div class="header-container">
-      <a href="#" class="logo-link">
-        <img src="assets/rabbithole-logo.svg" alt="RabbitHole Logo" class="logo-img" id="header-logo">
+      <a href="#hero" class="logo-link" aria-label="RabbitHole home">
+        <img src="assets/rabbithole-logo.svg" alt="" class="logo-img" id="header-logo">
         <span class="logo-text">RABBITHOLE</span>
       </a>
       <span class="host-badge code-font" id="host-badge" title="tracker.rabbit.direct [VERIFIED]"><span class="hb-domain">tracker.rabbit.direct</span><span class="hb-path" id="host-badge-path">:~/</span><span class="hb-verified" aria-label="verified">&check;</span></span>
       <!-- Theme Switcher -->
-      <button id="theme-switch-btn" class="theme-btn" aria-label="Toggle Color Theme">
+      <button id="theme-switch-btn" class="theme-btn" aria-label="Color theme: System. Switch theme">
         <span class="theme-btn-icon">🌓</span>
         <span class="theme-btn-text code-font">SYSTEM</span>
       </button>
@@ -57,7 +77,7 @@
           <li><a href="#legacy" id="nav-legacy"><span class="nav-index code-font" aria-hidden="true">04</span>Legacy Doors</a></li>
           <li><a href="#wishing-well" id="nav-well"><span class="nav-index code-font" aria-hidden="true">05</span>Wishing Well</a></li>
           <li><a href="#get-started" id="nav-start"><span class="nav-index code-font" aria-hidden="true">06</span>Get Started</a></li>
-          <li><a href="https://mirrorward.co" target="_blank" class="glow-link-purple">mirrorward.co &nearr;</a></li>
+          <li><a href="https://mirrorward.co" target="_blank" rel="noopener" class="glow-link-purple">mirrorward.co &nearr;</a></li>
           <li><a href="#console" id="nav-console" class="cta-nav">Run Console</a></li>
         </ul>
         <span id="nav-indicator" aria-hidden="true"></span>
@@ -90,7 +110,7 @@
           <div class="mirror-frame">
             <div class="mirror-glass">
               <div class="mirror-reflection">
-                <img src="assets/rabbithole-logo.svg" alt="RabbitHole Logo Glowing" class="mirror-rabbit">
+                <img src="assets/rabbithole-logo.svg" alt="" class="mirror-rabbit">
               </div>
               <div class="mirror-overlay">
                 <span class="overlay-text code-font">&lt;SHATTER THE GLASS&gt;</span>
@@ -117,7 +137,7 @@
           </div>
           <div class="stat-item">
             <span class="stat-label code-font">Looking Glasses</span>
-            <span class="stat-value text-glow text-cyan" id="stat-glasses">3 Indexes</span>
+            <span class="stat-value text-glow text-cyan" id="stat-glasses">&mdash;</span>
           </div>
           <div class="stat-item">
             <span class="stat-label code-font">Active Tunnels</span>
@@ -141,10 +161,10 @@
               The modern web is a gated ecosystem of surveillance capitalism. Centralized platforms dictate your interactions, profile your behaviors, and monetize your connections.
             </p>
             <p>
-              <strong>RabbitHole</strong> is a sanctuary for sovereign digital life. Developed under the umbrella of <a href="https://mirrorward.co" class="glow-link-purple" target="_blank">Mirrorward</a>, we build software that bypasses the modern web's watchtowers. We revive the high-trust, cozy communities of the early internet—the BBS, the dial-up lounge, the pirate server—and fortify them with modern cryptography, high-performance transports, and decentralization.
+              <strong>RabbitHole</strong> is a sanctuary for sovereign digital life. Developed under the umbrella of <a href="https://mirrorward.co" class="glow-link-purple" target="_blank" rel="noopener">Mirrorward</a>, we build software that bypasses the modern web's watchtowers. We revive the high-trust, cozy communities of the early internet—the BBS, the dial-up lounge, the pirate server—and fortify them with modern cryptography, high-performance transports, and decentralization.
             </p>
             <p>
-              At the heart of the system is the **Burrow** (server), which you host. Reachable from modern native apps, command lines, PWAs, telnet clients, and classic Hotline tools.
+              At the heart of the system is the <strong>Burrow</strong> (server), which you host. Reachable from modern native apps, command lines, PWAs, telnet clients, and classic Hotline tools.
             </p>
             <blockquote>
               "Down the rabbit hole: a modern Rust revival of the golden age of online communities—one server, many doors."
@@ -400,7 +420,7 @@
               <div class="panel-content">
                 <div class="panel-info">
                   <h3>RFC 1288 Presence Queries</h3>
-                  <p>Let anyone check who is online on your Burrow and read public profiles directly from their local shells using the traditional `finger` command.</p>
+                  <p>Let anyone check who is online on your Burrow and read public profiles directly from their local shells using the traditional <code>finger</code> command.</p>
                   <ul class="panel-bullets code-font">
                     <li>Default Port: 7979</li>
                     <li>Query: finger alice@wonderland.co</li>
@@ -592,7 +612,7 @@ LIST
             <p class="card-desc">
               Run a sovereign server to host chats, boards, files, wishing wells, and radio. You can compile it from source or spin up a lightweight Docker container.
             </p>
-            <div class="install-block code-font">
+            <div class="install-block code-font" tabindex="0" role="region" aria-label="Burrow install commands">
               <span class="comment"># Install Burrow Server via Cargo</span>
               <span class="command">$ cargo install rabbithole-burrow</span>
               
@@ -601,7 +621,7 @@ LIST
             </div>
             
             <h4 class="sub-heading code-font">Minimal Config (burrow.toml)</h4>
-            <div class="install-block code-font">
+            <div class="install-block code-font" tabindex="0" role="region" aria-label="Minimal burrow.toml">
               <span class="config-line">server_name = "alice@wonderland"</span>
               <span class="config-line">quic_addr = "0.0.0.0:4653"</span>
               <span class="config-line">ws_addr = "0.0.0.0:4654"</span>
@@ -612,7 +632,7 @@ LIST
             </div>
             
             <h4 class="sub-heading code-font">Run a Community Looking Glass</h4>
-            <div class="install-block code-font">
+            <div class="install-block code-font" tabindex="0" role="region" aria-label="Looking Glass publish command">
               <span class="comment"># Your burrow surfaces here automatically via gossip_coordinators.</span>
               <span class="comment"># Running your own Looking Glass index? Publish your verified view</span>
               <span class="comment"># to this directory (Ed25519 glass identity auto-generated):</span>
@@ -620,7 +640,7 @@ LIST
               <span class="command">&nbsp;&nbsp;&nbsp;&nbsp;--operator "You" --burrows ./verified-index.json</span>
             </div>
 
-            <a href="https://github.com/mirrorward/rabbithole/tree/main/examples/flagship-burrow.toml" class="btn btn-secondary card-btn" target="_blank">View Config Example</a>
+            <a href="https://github.com/mirrorward/rabbithole/tree/main/examples/flagship-burrow.toml" class="btn btn-secondary card-btn" target="_blank" rel="noopener">View Config Example</a>
           </div>
 
           <!-- Get the Client -->
@@ -631,7 +651,7 @@ LIST
               Connect to any Burrow using native RHP clients. Use the command line client, TUI dashboards, or install the embedded Leptos PWA from your browser.
             </p>
             
-            <div class="install-block code-font">
+            <div class="install-block code-font" tabindex="0" role="region" aria-label="Client install commands">
               <span class="comment"># Install rabbit CLI</span>
               <span class="command">$ cargo install rabbithole-cli</span>
               
@@ -641,14 +661,14 @@ LIST
 
             <h4 class="sub-heading">Supported Client Surfaces</h4>
             <ul class="clients-list code-font">
-              <li>⚡ <strong>`rabbit` CLI</strong>: Command-line chat, files, and wishing well manager.</li>
-              <li>🖥️ <strong>`rabbit-tui`</strong>: Beautiful console interface with server uptime graphs.</li>
+              <li>⚡ <strong><code>rabbit</code> CLI</strong>: Command-line chat, files, and wishing well manager.</li>
+              <li>🖥️ <strong><code>rabbit-tui</code></strong>: Beautiful console interface with server uptime graphs.</li>
               <li>🌐 <strong>Web App (PWA)</strong>: Leptos-based web interface served automatically.</li>
               <li>☎️ <strong>Telnet / Hotline</strong>: Dial in with NetTerm, classic Hotline Client v1.23, or KDX.</li>
             </ul>
 
             <div class="clients-actions">
-              <a href="https://github.com/mirrorward/rabbithole" class="btn btn-primary" target="_blank">GitHub Repository</a>
+              <a href="https://github.com/mirrorward/rabbithole" class="btn btn-primary" target="_blank" rel="noopener">GitHub Repository</a>
               <a href="#directory" class="btn btn-secondary">Explore Tracker</a>
             </div>
           </div>
@@ -728,10 +748,10 @@ LIST
   <footer>
     <div class="footer-container">
       <div class="footer-brand">
-        <img src="assets/rabbithole-logo.svg" alt="RabbitHole Logo" class="footer-logo">
+        <img src="assets/rabbithole-logo.svg" alt="" class="footer-logo">
         <div class="footer-brand-text">
           <span class="footer-brand-name">RABBITHOLE</span>
-          <span class="footer-brand-tagline">Sovereign, decentralised community reviving the golden age.</span>
+          <span class="footer-brand-tagline">Sovereign, decentralized community reviving the golden age.</span>
         </div>
       </div>
       <div class="footer-links">
@@ -747,22 +767,22 @@ LIST
         <div class="link-group">
           <h4>Developers</h4>
           <ul>
-            <li><a href="https://github.com/mirrorward/rabbithole" target="_blank">GitHub</a></li>
-            <li><a href="https://github.com/mirrorward/rabbithole/tree/main/docs" target="_blank">Protocol Spec</a></li>
-            <li><a href="https://github.com/mirrorward/rabbithole/issues" target="_blank">Issue Tracker</a></li>
+            <li><a href="https://github.com/mirrorward/rabbithole" target="_blank" rel="noopener">GitHub</a></li>
+            <li><a href="https://github.com/mirrorward/rabbithole/tree/main/docs" target="_blank" rel="noopener">Protocol Spec</a></li>
+            <li><a href="https://github.com/mirrorward/rabbithole/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
           </ul>
         </div>
         <div class="link-group">
           <h4>Organization</h4>
           <ul>
-            <li><a href="https://mirrorward.co" class="mirrorward-link glow-link-purple" target="_blank">mirrorward.co</a></li>
-            <li><a href="https://mirrorward.co#about" target="_blank">mirrorward.co Manifest</a></li>
+            <li><a href="https://mirrorward.co" class="mirrorward-link glow-link-purple" target="_blank" rel="noopener">mirrorward.co</a></li>
+            <li><a href="https://mirrorward.co#about" target="_blank" rel="noopener">mirrorward.co Manifest</a></li>
           </ul>
         </div>
       </div>
     </div>
     <div class="footer-bottom">
-      <p>&copy; 2026 RabbitHole Project. Built by <a href="https://mirrorward.co" target="_blank" class="glow-link-purple">mirrorward.co</a>. All rights reserved.</p>
+      <p>&copy; 2026 RabbitHole Project. Built by <a href="https://mirrorward.co" target="_blank" rel="noopener" class="glow-link-purple">mirrorward.co</a>. All rights reserved.</p>
     </div>
   </footer>
 

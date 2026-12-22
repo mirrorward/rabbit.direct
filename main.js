@@ -7,6 +7,17 @@
 // Live reduced-motion preference — always read .matches at call time
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+// Storage can throw (Safari private mode, blocked site data) — never let a
+// preference read/write take down the page.
+const safeStorage = {
+  get(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) { /* ignore */ }
+  }
+};
+
 document.addEventListener('DOMContentLoaded', () => {
   initThemeSwitcher();
   initMobileMenu();
@@ -824,15 +835,17 @@ function initLookingGlass() {
     if (activeCounter) {
       activeCounter.textContent = filtered.filter(b => b.status === 'online').length;
     }
+    // Hero strip reflects the whole network, not the directory's filter/search
     const heroCounter = document.getElementById('stat-burrows-counter');
     if (heroCounter) {
-      heroCounter.textContent = filtered.filter(b => b.status === 'online').length;
+      heroCounter.textContent = LIVE_STATE.burrows.filter(b => b.status === 'online').length;
     }
 
     if (filtered.length === 0) {
       listContainer.innerHTML = `
-        <div class="glassmorphic directory-empty-state">
+        <div class="glassmorphic directory-empty-state" role="status">
           ⚠️ NO ACTIVE BURROWS FOUND GOSSIPING IN COORD CELL
+          <span class="directory-empty-hint">Try a different search term or switch back to All Burrows.</span>
         </div>
       `;
       return;
@@ -861,7 +874,7 @@ function initLookingGlass() {
 
       row.innerHTML = `
         <div class="burrow-indicator-wrapper">
-          <span class="burrow-indicator ${burrow.status === 'online' ? 'online' : 'offline'}"></span>
+          <span class="burrow-indicator ${burrow.status === 'online' ? 'online' : 'offline'}" role="img" aria-label="${burrow.status === 'online' ? 'Online' : 'Offline'}" title="${burrow.status === 'online' ? 'Online' : 'Offline'}"></span>
         </div>
         <div class="burrow-info-col">
           <span class="burrow-name">${esc(burrow.name)} ${livePill} <span class="burrow-sysop">by ${esc(burrow.sysop)}</span></span>
@@ -872,13 +885,13 @@ function initLookingGlass() {
         </div>
         <div class="sparkline-container">
           <span class="sparkline-label">7D UPTIME: ${esc(burrow.uptime)}</span>
-          <svg class="sparkline-svg" viewBox="0 0 100 20">
+          <svg class="sparkline-svg" viewBox="0 0 100 20" aria-hidden="true" focusable="false">
             <path d="${sparkPath}" stroke="${sparkColor}" fill="none" stroke-width="1.5"></path>
           </svg>
           ${gossipLabel}
         </div>
         <div>
-          <button class="btn btn-secondary inspect-btn" data-name="${esc(burrow.name)}">Inspect</button>
+          <button class="btn btn-secondary inspect-btn" data-name="${esc(burrow.name)}" aria-label="Inspect ${esc(burrow.name)}">Inspect</button>
         </div>
       `;
 
@@ -1179,13 +1192,14 @@ function initWishingWell() {
   if (!listContainer) return;
 
   // Load from localStorage or use defaults
-  let wishes = JSON.parse(localStorage.getItem('rh-wishes'));
-  if (!wishes || wishes.length === 0) {
+  let wishes = null;
+  try { wishes = JSON.parse(safeStorage.get('rh-wishes')); } catch (e) { wishes = null; }
+  if (!Array.isArray(wishes) || wishes.length === 0) {
     wishes = [...DEFAULT_WISHES];
   }
 
   function saveWishes() {
-    localStorage.setItem('rh-wishes', JSON.stringify(wishes));
+    safeStorage.set('rh-wishes', JSON.stringify(wishes));
   }
 
   function renderWishes() {
@@ -1711,7 +1725,10 @@ function initThemeSwitcher() {
   
   function updateSwitcherUI(theme) {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('rabbithole-theme', theme);
+    safeStorage.set('rabbithole-theme', theme);
+    const label = theme.charAt(0).toUpperCase() + theme.slice(1);
+    btn.setAttribute('aria-label', `Color theme: ${label}. Switch theme`);
+    btn.title = `Theme: ${label}`;
     
     if (theme === 'system') {
       if (iconEl) iconEl.textContent = '🌓';
@@ -1725,11 +1742,11 @@ function initThemeSwitcher() {
     }
   }
 
-  const activeTheme = localStorage.getItem('rabbithole-theme') || 'system';
+  const activeTheme = safeStorage.get('rabbithole-theme') || 'system';
   updateSwitcherUI(activeTheme);
 
   btn.addEventListener('click', () => {
-    const current = localStorage.getItem('rabbithole-theme') || 'system';
+    const current = safeStorage.get('rabbithole-theme') || 'system';
     const nextIndex = (themes.indexOf(current) + 1) % themes.length;
     const nextTheme = themes[nextIndex];
     updateSwitcherUI(nextTheme);
